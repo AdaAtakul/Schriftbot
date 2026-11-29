@@ -24,6 +24,7 @@ const FILES = [
   'js/scan.js',
   'js/scanui.js',
   'js/buchstaben.js',
+  'js/scanworker.js',
   'js/tutorial.js',
   'js/aufnahme.js',
   'js/export.js',

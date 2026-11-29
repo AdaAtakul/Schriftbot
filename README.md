@@ -129,11 +129,11 @@ Oben links auf **Als Text** umschalten. Statt jedes Zeichen einzeln schreibst du
 
 ### Aus Scan übernehmen (Beta)
 
-Oben links auf **Aus Scan** umschalten und eine digital geschriebene Seite hochladen. Am besten als **PDF-Export aus GoodNotes**: Dessen Texterkennung steckt unsichtbar im PDF, DeineSchrift weiß dadurch, welches Wort wo steht, und zerlegt es in deine Buchstaben – auch verbundene Schrift. Bei Bildern erkennt DeineSchrift jeden Buchstaben selbst. Alles läuft **auf dem Gerät** – ohne Schlüssel, ohne Upload.
+Oben links auf **Aus Scan** umschalten und eine handgeschriebene Seite als **PDF** hochladen, am besten als PDF-Export aus GoodNotes: Dessen Texterkennung steckt unsichtbar im PDF, DeineSchrift weiß dadurch, welches Wort wo steht, und zerlegt es in deine Buchstaben – auch verbundene Schrift. Alles läuft **auf dem Gerät** im Hintergrund (`js/scanworker.js`) – ohne Schlüssel, ohne Upload.
 
 - Ampel je Variante: grün übernehmen, gelb prüfen, rot weggelassen. Antippen schaltet eine Variante an oder aus.
 - Ziel wählbar: aktuelle oder neue Handschrift. Nur freie Varianten werden gefüllt.
-- Bei Bildern ohne Text werden sich berührende Buchstaben per Erkennung zerlegt; das ist deutlich unsicherer als mit GoodNotes-PDF. **Fehlende selbst schreiben** springt zur Einzel-Aufnahme.
+- PDFs ohne Texterkennung (eingescannte Bilder) werden frei erkannt; das ist deutlich unsicherer. **Fehlende selbst schreiben** springt zur Einzel-Aufnahme.
 
 ### Mitgelieferte Schriften
 
@@ -238,6 +238,7 @@ js/storage.js           IndexedDB und Einstellungen
 js/scan.js              Scan-Import: Zeilen und Buchstaben finden, verdünnen, als Striche
 js/buchstaben.js        Buchstaben-Erkennung (kleines CNN, ohne Bibliothek); Modell in model/buchstaben.*
 js/scanui.js            Modus „Aus Scan“: Prüfansicht, Ampel, Übernehmen
+js/scanworker.js        Erkennung einer Seite im Hintergrund (Web Worker)
 tools/buchstaben-training.py  Modell neu trainieren (EMNIST, UJIpenchars2, HWCD, mitgelieferte Schriften; Daten nicht im Repo, Quellen im Skriptkopf)
 sw.js                   Service Worker (Offline-Cache)
 ios/                    iPad-App (SwiftUI + WKWebView): Handschrift-App, echtes claude.ai, Übernehmen, Teilen

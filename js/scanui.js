@@ -1,10 +1,8 @@
-// Scan-Import (Beta): eine digital geschriebene Seite (Bild oder PDF) hochladen; scan.js löst die freistehenden
-// Buchstaben heraus, buchstaben.js erkennt sie auf dem Gerät (ohne Schlüssel, ohne Internet). In der Prüfansicht wählt man je Zeichen bis zu drei
+// Scan-Import (Beta): eine digital geschriebene Seite als PDF hochladen (am besten aus GoodNotes, mit Texterkennung);
+// scanworker.js zerlegt sie im Hintergrund in Buchstaben, ganz auf dem Gerät. In der Prüfansicht wählt man je Zeichen bis zu drei
 // Varianten (Ampel: übernehmen / prüfen / weggelassen) und übernimmt sie in die aktuelle oder eine neue Handschrift.
 // Vorhandene Aufnahmen werden nie überschrieben: nur freie Varianten werden gefüllt.
-import { importFile } from './pdfimport.js';
-import { pageLetters, toGlyph } from './scan.js';
-import { loadModel, readGroup, readWord } from './buchstaben.js';
+import { importFile, isPdf } from './pdfimport.js';
 import { GROUPS, VARIANTS, variantsOf, recordedCount, align, emptyProfile, label } from './profile.js';
 import { saveProfile, createProfile, saveGlyphs, setRecProfile, recProfile } from './storage.js';
 import { fillStrokes } from './ink.js';
@@ -30,7 +28,7 @@ const RANK = { ok: 0, check: 1, bad: 2 };
 export function initScan(own, onSaved) {
   const $ = id => document.getElementById(id);
   const fileInput = $('scan-file'), grid = $('scan-grid');
-  let found = new Map(), fileName = '', pageCount = 0, ctrl = null, target = 'own';
+  let found = new Map(), fileName = '', pageCount = 0, worker = null, target = 'own';
 
   const show = step => { for (const s of ['start', 'stage', 'result']) $('scan-' + s).hidden = s !== step; };
   const free = ch => (target === 'own' ? VARIANTS - recordedCount(own, ch) : VARIANTS);
@@ -38,9 +36,25 @@ export function initScan(own, onSaved) {
   $('scan-pick').addEventListener('click', () => fileInput.click());
   $('scan-again').addEventListener('click', () => { found = new Map(); show('start'); });
   fileInput.addEventListener('change', () => { const f = fileInput.files[0]; fileInput.value = ''; if (f) read(f); });
-  $('scan-cancel').addEventListener('click', () => ctrl?.abort());
+  $('scan-cancel').addEventListener('click', () => worker?.cancel());
+
+  // Eine Seite im Hintergrund erkennen lassen; onProgress(0..1)
+  function recognizePage(canvas, words, onProgress) {
+    const w = new Worker(new URL('./scanworker.js', import.meta.url), { type: 'module' });
+    return new Promise((resolve, reject) => {
+      worker = { cancel: () => { w.terminate(); reject(Object.assign(new Error('Abgebrochen.'), { aborted: true })); } };
+      w.onmessage = ({ data }) => {
+        if (data.progress !== undefined) return onProgress(data.progress);
+        w.terminate();
+        data.error ? reject(new Error(data.error)) : resolve(data.items);
+      };
+      w.onerror = e => { w.terminate(); reject(new Error(e.message || 'Die Erkennung ist abgestürzt.')); };
+      w.postMessage({ img: canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height), words, chars: CHARS });
+    }).finally(() => { worker = null; });
+  }
 
   async function read(file) {
+    if (!isPdf(file)) return info('Bitte eine PDF-Datei wählen. Am besten exportierst du die Seite in GoodNotes als PDF – dann weiß DeineSchrift, welche Wörter dastehen.', { title: 'Nur PDF' });
     fileName = file.name;
     const pages = [];
     show('stage');
@@ -52,52 +66,23 @@ export function initScan(own, onSaved) {
     const preview = $('scan-preview');
     preview.width = pages[0].canvas.width; preview.height = pages[0].canvas.height;
     preview.getContext('2d').drawImage(pages[0].canvas, 0, 0);
-    ctrl = new AbortController();
-    const items = [], signal = ctrl.signal;
+    const items = [];
     try {
-      $('scan-status').textContent = 'Erkennung wird geladen …';
-      const model = await loadModel();
       for (const [i, { canvas, words }] of pages.entries()) {
-        const img = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
-        const letters = pageLetters(img), used = new Set();
-        // Mit Text im PDF: je Wort nach dem bekannten Text zerlegen; sonst jede Gruppe frei erkennen
-        // Längere Wörter zuerst: ein Satzzeichen-„Wort“ soll keine Tinte des Nachbarworts an sich ziehen
-        const jobs = words.length ? [...words].sort((a, b) => b.text.length - a.text.length).map(wd => {
-          const pad = 0.3 * (wd.y1 - wd.y0);
-          const groups = letters.filter(it => {
-            const cx = (it.g.x0 + it.g.x1) / 2, cy = (it.g.y0 + it.g.y1) / 2;
-            return !used.has(it) && cx >= wd.x0 - 2 && cx <= wd.x1 + 2 && cy >= wd.y0 - pad && cy <= wd.y1 + pad;
-          }).sort((a, b) => a.g.x0 - b.g.x0);
-          groups.forEach(it => used.add(it));
-          return { known: true, run: () => readWord(model, groups, wd.text) };
-        }) : letters.map(it => ({ known: false, run: () => readGroup(model, it) }));
-        for (const [k, job] of jobs.entries()) {
-          if (k % (job.known ? 2 : 8) === 0) {
-            $('scan-status').textContent = `Buchstaben werden erkannt${pages.length > 1 ? ` (Seite ${i + 1} von ${pages.length})` : ''} … ${Math.round(k / jobs.length * 100)} %`;
-            await new Promise(r => setTimeout(r)); // Anzeige und Abbrechen zwischendurch zulassen
-            if (signal.aborted) throw Object.assign(new Error('Abgebrochen.'), { aborted: true });
-          }
-          // Bekannter Text: die Erkennung prüft nur noch, ob das Stück passt; daher mildere Schwellen
-          const [low, high] = job.known ? [0.1, 0.5] : [0.45, 0.8];
-          for (const r of job.run()) {
-            if (!CHARS.includes(r.ch)) continue;
-            const g = { ...toGlyph({ ...r.it, ch: r.ch }), conf: r.conf };
-            // Unsichere Erkennung: nie grün, sehr unsicher rot
-            if (r.conf < low) Object.assign(g, { status: 'bad', why: ['Erkennung unsicher', g.why].filter(Boolean).join(', ') });
-            else if (r.conf < high && g.status === 'ok') Object.assign(g, { status: 'check', why: 'Erkennung unsicher' });
-            items.push(g);
-          }
-        }
+        const label = pages.length > 1 ? ` (Seite ${i + 1} von ${pages.length})` : '';
+        $('scan-status').textContent = `Buchstaben werden erkannt${label} …`;
+        items.push(...await recognizePage(canvas, words, p => { $('scan-status').textContent = `Buchstaben werden erkannt${label} … ${Math.round(p * 100)} %`; }));
       }
     } catch (err) {
       show('start');
       if (!err.aborted) info(err.message, { title: 'Seite nicht gelesen' });
       return;
-    } finally { ctrl = null; }
+    }
+    if (!pages.some(p => p.words.length)) toast('Dieses PDF enthält keine Texterkennung – die Buchstaben werden frei erkannt und sind unsicherer.');
     found = new Map();
     for (const g of items) if (CHARS.includes(g.ch)) (found.get(g.ch) || found.set(g.ch, []).get(g.ch)).push(g);
     for (const list of found.values()) list.sort((a, b) => RANK[a.status] - RANK[b.status] || b.conf - a.conf || a.strokes.length - b.strokes.length);
-    if (!found.size) { show('start'); return info('Auf dieser Seite wurden keine einzeln stehenden Buchstaben gefunden. Phase 1 kann nur Buchstaben übernehmen, die sich nicht berühren.', { title: 'Nichts gefunden' }); }
+    if (!found.size) { show('start'); return info('Auf dieser Seite wurden keine Buchstaben gefunden. Am besten klappt es mit einem PDF-Export aus GoodNotes.', { title: 'Nichts gefunden' }); }
     preselect();
     show('result');
     render();
