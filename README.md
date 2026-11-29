@@ -127,6 +127,14 @@ Oben links auf **Als Text** umschalten. Statt jedes Zeichen einzeln schreibst du
 - Die Abstände zwischen deinen Wörtern werden automatisch als Leerzeichen übernommen.
 - Text dreimal schreiben = drei Varianten für jedes Zeichen. Einzelne Zeichen kannst du jederzeit unter **Einzeln** nachbessern.
 
+### Aus Scan übernehmen (Beta)
+
+Oben links auf **Aus Scan** umschalten und eine digital geschriebene Seite hochladen (Bild oder PDF, z. B. aus GoodNotes). DeineSchrift findet Zeilen und freistehende Buchstaben und erkennt sie **auf dem Gerät** – ohne Schlüssel, ohne Upload.
+
+- Ampel je Variante: grün übernehmen, gelb prüfen, rot weggelassen. Antippen schaltet eine Variante an oder aus.
+- Ziel wählbar: aktuelle oder neue Handschrift. Nur freie Varianten werden gefüllt.
+- Sich berührende Buchstaben (Schreibschrift) werden übersprungen. **Fehlende selbst schreiben** springt zur Einzel-Aufnahme.
+
 ### Mitgelieferte Schriften
 
 Unter **Schrift** (Leiste über der Vorschau) stehen zwölf echte Handschriften zur Auswahl, von ordentlich bis unordentlich. Sie stammen aus der freien Sammlung [UJIpenchars2](https://doi.org/10.24432/C5FG8S) (F. Prat, M. Castro, D. Llorens, A. Marzal, J. Vilar; Lizenz [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de)): 60 Personen haben dort jedes Zeichen zweimal einzeln auf ein Tablet geschrieben.
@@ -227,6 +235,10 @@ js/profile.js           Zeichensatz, Profil-Format, Import-Prüfung
 js/profil.js            Eigene Schrift: Backup, Teilen, Import, Eingabe (Finger/Maus)
 js/vorschau.js          Schriftprobe „Hallo“ für die Galerie (vorschau-daten.js: tools/vorschau.mjs)
 js/storage.js           IndexedDB und Einstellungen
+js/scan.js              Scan-Import: Zeilen und Buchstaben finden, verdünnen, als Striche
+js/buchstaben.js        Buchstaben-Erkennung (kleines CNN, ohne Bibliothek); Modell in model/buchstaben.*
+js/scanui.js            Modus „Aus Scan“: Prüfansicht, Ampel, Übernehmen
+tools/buchstaben-training.py  Modell neu trainieren (EMNIST, UJIpenchars2, HWCD, mitgelieferte Schriften; Daten nicht im Repo, Quellen im Skriptkopf)
 sw.js                   Service Worker (Offline-Cache)
 ios/                    iPad-App (SwiftUI + WKWebView): Handschrift-App, echtes claude.ai, Übernehmen, Teilen
 .github/workflows/ios.yml  baut die iPad-App als .ipa (GitHub Actions, macOS)

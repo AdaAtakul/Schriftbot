@@ -23,6 +23,7 @@ const FILES = [
   'js/kiblatt.js',
   'js/scan.js',
   'js/scanui.js',
+  'js/buchstaben.js',
   'js/tutorial.js',
   'js/aufnahme.js',
   'js/export.js',
@@ -64,7 +65,7 @@ self.addEventListener('activate', e => {
 
 // Erst bei Bedarf geladen und dann für offline gemerkt: pdf.js (3 MB, nur fürs Blatt) und die Seiten
 // Anleitung/Datenschutz. Die Demo-Schrift kommt immer frisch, wenn online (sie wird nur beim ersten Start gebraucht).
-const LAZY = /\/(vendor\/pdfjs\/|anleitung(\.html)?$|datenschutz(\.html)?$|impressum(\.html)?$|gemini-schluessel(\.html)?$|css\/seite\.css$|icons\/|schriften\/)/;
+const LAZY = /\/(vendor\/pdfjs\/|anleitung(\.html)?$|datenschutz(\.html)?$|impressum(\.html)?$|gemini-schluessel(\.html)?$|css\/seite\.css$|icons\/|schriften\/|model\/)/;
 const FRESH = /\/demo\//;
 
 // Cache zuerst, damit die App offline sofort startet.

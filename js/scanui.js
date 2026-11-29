@@ -1,34 +1,19 @@
-// Scan-Import (Beta), Phase 1: eine digital geschriebene Seite (Bild oder PDF) hochladen, Gemini liest die Wörter
-// samt Lage, scan.js löst die freistehenden Buchstaben heraus. In der Prüfansicht wählt man je Zeichen bis zu drei
+// Scan-Import (Beta): eine digital geschriebene Seite (Bild oder PDF) hochladen; scan.js löst die freistehenden
+// Buchstaben heraus, buchstaben.js erkennt sie auf dem Gerät (ohne Schlüssel, ohne Internet). In der Prüfansicht wählt man je Zeichen bis zu drei
 // Varianten (Ampel: übernehmen / prüfen / weggelassen) und übernimmt sie in die aktuelle oder eine neue Handschrift.
 // Vorhandene Aufnahmen werden nie überschrieben: nur freie Varianten werden gefüllt.
 import { importFile } from './pdfimport.js';
-import { hasKey, generate, textPart, filePart } from './gemini.js';
-import { lettersOfWord, toGlyph } from './scan.js';
+import { pageLetters, toGlyph } from './scan.js';
+import { loadModel, recognize } from './buchstaben.js';
 import { GROUPS, VARIANTS, variantsOf, recordedCount, align, emptyProfile, label } from './profile.js';
 import { saveProfile, createProfile, saveGlyphs, setRecProfile, recProfile } from './storage.js';
 import { fillStrokes } from './ink.js';
 import { info, askText, toast } from './dialog.js';
 
 const MAX_PAGES = 5;
-const READ = 'Du liest handgeschriebenen Text auf einer Seite. Gib jedes handgeschriebene Wort genau so zurück, wie es ' +
-  'geschrieben ist (Groß- und Kleinschreibung, Umlaute, ß; Satzzeichen, die direkt am Wort stehen, gehören zum Wort), ' +
-  'in Lesereihenfolge, mit seinem Rahmen box_2d [ymin, xmin, ymax, xmax], normiert 0 bis 1000, eng um die Tinte ' +
-  'inklusive i-Punkten, Ober- und Unterlängen. Gedruckten Text und Durchgestrichenes weglassen. Nichts erfinden.';
-const WORDS = { type: 'ARRAY', items: { type: 'OBJECT', properties: {
-  text: { type: 'STRING' }, box_2d: { type: 'ARRAY', items: { type: 'INTEGER' } } }, required: ['text', 'box_2d'] } };
 // Phase 1: nur einzelne Zeichen (verbundene Paare und das Leerzeichen kommen nicht aus dem Scan)
 const CHARS = GROUPS.filter(g => !g.optional && !g.pairs).flatMap(g => g.chars).filter(c => c !== ' ');
 const RANK = { ok: 0, check: 1, bad: 2 };
-const median = v => { const s = v.filter(Boolean).sort((a, b) => a - b); return s.length ? s[s.length >> 1] : null; };
-
-const jpeg = canvas => {
-  const f = Math.min(1, 2000 / canvas.width), c = document.createElement('canvas');
-  c.width = Math.round(canvas.width * f); c.height = Math.round(canvas.height * f);
-  c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height);
-  const url = c.toDataURL('image/jpeg', 0.85);
-  return url.slice(url.indexOf(',') + 1);
-};
 
 export function initScan(own, onSaved) {
   const $ = id => document.getElementById(id);
@@ -38,10 +23,7 @@ export function initScan(own, onSaved) {
   const show = step => { for (const s of ['start', 'stage', 'result']) $('scan-' + s).hidden = s !== step; };
   const free = ch => (target === 'own' ? VARIANTS - recordedCount(own, ch) : VARIANTS);
 
-  $('scan-pick').addEventListener('click', () => {
-    if (!hasKey()) return info('Für den Scan-Import brauchst du deinen eigenen, kostenlosen Gemini-Schlüssel. Du richtest ihn einmal unter „PDF ausfüllen“ → „KI-Hilfe“ ein.', { title: 'Gemini-Schlüssel fehlt' });
-    fileInput.click();
-  });
+  $('scan-pick').addEventListener('click', () => fileInput.click());
   $('scan-again').addEventListener('click', () => { found = new Map(); show('start'); });
   fileInput.addEventListener('change', () => { const f = fileInput.files[0]; fileInput.value = ''; if (f) read(f); });
   $('scan-cancel').addEventListener('click', () => ctrl?.abort());
@@ -59,26 +41,31 @@ export function initScan(own, onSaved) {
     preview.width = pages[0].width; preview.height = pages[0].height;
     preview.getContext('2d').drawImage(pages[0], 0, 0);
     ctrl = new AbortController();
-    const items = [];
+    const items = [], signal = ctrl.signal;
     try {
+      $('scan-status').textContent = 'Erkennung wird geladen …';
+      const model = await loadModel();
       for (const [i, canvas] of pages.entries()) {
-        $('scan-status').textContent = pages.length > 1 ? `Gemini liest Seite ${i + 1} von ${pages.length} …` : 'Gemini liest deine Schrift …';
-        const words = await generate({ system: READ, parts: [textPart('Handgeschriebene Seite:'), filePart('image/jpeg', jpeg(canvas))], schema: WORDS, temperature: 0, signal: ctrl.signal });
-        $('scan-status').textContent = 'Buchstaben werden geprüft …';
         const img = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
-        const onPage = [];
-        for (const w of Array.isArray(words) ? words : []) {
-          const [y0, x0, y1, x1] = (w.box_2d || []).map(Number);
-          if (![y0, x0, y1, x1].every(Number.isFinite) || !w.text) continue;
-          const sx = canvas.width / 1000, sy = canvas.height / 1000, pad = (y1 - y0) * sy * 0.12;
-          onPage.push(...lettersOfWord(img, w.text, { x: x0 * sx - pad, y: y0 * sy - pad, w: (x1 - x0) * sx + 2 * pad, h: (y1 - y0) * sy + 2 * pad }));
+        const letters = pageLetters(img);
+        for (const [k, it] of letters.entries()) {
+          if (k % 25 === 0) {
+            $('scan-status').textContent = `Buchstaben werden erkannt${pages.length > 1 ? ` (Seite ${i + 1} von ${pages.length})` : ''} … ${Math.round(k / letters.length * 100)} %`;
+            await new Promise(r => setTimeout(r)); // Anzeige und Abbrechen zwischendurch zulassen
+            if (signal.aborted) throw Object.assign(new Error('Abgebrochen.'), { aborted: true });
+          }
+          const r = recognize(model, it);
+          if (!r || !CHARS.includes(r.ch)) continue;
+          const g = toGlyph({ ...it, ch: r.ch });
+          // Unsichere Erkennung: nie grün, sehr unsicher rot
+          if (r.conf < 0.45) Object.assign(g, { status: 'bad', why: ['Erkennung unsicher', g.why].filter(Boolean).join(', ') });
+          else if (r.conf < 0.8 && g.status === 'ok') Object.assign(g, { status: 'check', why: 'Erkennung unsicher' });
+          items.push(g);
         }
-        const pageXh = median(onPage.map(l => l.xh));
-        items.push(...onPage.map(l => toGlyph(l, pageXh)));
       }
     } catch (err) {
       show('start');
-      if (!err.aborted) info(err.message, { title: 'Scan nicht gelesen' });
+      if (!err.aborted) info(err.message, { title: 'Seite nicht gelesen' });
       return;
     } finally { ctrl = null; }
     found = new Map();

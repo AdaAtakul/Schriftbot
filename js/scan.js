@@ -1,10 +1,10 @@
-// Scan-Import, Phase 1 (digitale Seiten): Buchstaben eines geschriebenen Wortes aus dem Bild lösen, auf ihre
-// Mittellinie verdünnen und als Striche im Maß der Schrift speichern (Grundlinie y = 0, x-Höhe y = −1).
-// Nur freistehende Buchstaben: berühren sich zwei, wird das Wort übersprungen. Ohne DOM, in Node testbar.
+// Scan-Import (digitale Seiten): Buchstaben einer geschriebenen Seite aus dem Bild lösen, auf ihre Mittellinie
+// verdünnen und als Striche im Maß der Schrift speichern (Grundlinie y = 0, x-Höhe y = −1). Nur freistehende
+// Buchstaben; sich berührende erkennt buchstaben.js als „none“. Ohne DOM, in Node testbar.
 import { simplify } from './export.js';
 
 export const DARK = 110; // dunkler als das: Tinte (helle Papierlinien bleiben draußen)
-const DESC = new Set([...'gjpqyß']), XLET = new Set([...'acemnorsuvwxzäöü']), PUNCT = new Set([...'.,;:!?\'"„“”‚‘’-–()']);
+const DESC = new Set([...'gjpqyß']), XLET = new Set([...'acemnorsuvwxz']), PUNCT = new Set([...'.,;:!?\'"„“”‚‘’-–()']);
 
 // Tintenmaske eines Ausschnitts (1 = Tinte)
 export function inkMask(img, x0, y0, w, h) {
@@ -95,20 +95,41 @@ export function trace(sk, w, h) {
   return lines;
 }
 
-// Wort im Bild → freistehende Buchstaben mit Grundlinie und x-Höhe (Pixel). Passt die Zahl der
-// Buchstaben nicht zur Zahl der Tintengruppen (berührende Buchstaben), gibt es nichts zurück.
-export function lettersOfWord(img, text, box) {
-  const chars = [...String(text)].filter(c => c.trim());
-  const x0 = Math.max(0, Math.floor(box.x)), y0 = Math.max(0, Math.floor(box.y));
-  const w = Math.min(img.width - x0, Math.ceil(box.w)), h = Math.min(img.height - y0, Math.ceil(box.h));
-  if (!chars.length || w < 3 || h < 3) return [];
-  const mask = inkMask(img, x0, y0, w, h);
-  const groups = groupColumns(components(mask, w, h));
-  if (groups.length !== chars.length) return [];
-  const med = v => { const s = [...v].sort((a, b) => a - b); return s.length ? s[s.length >> 1] : null; };
-  const base = med(groups.filter((g, i) => !DESC.has(chars[i]) && !PUNCT.has(chars[i])).map(g => g.y1)) ?? Math.max(...groups.map(g => g.y1));
-  const xh = med(groups.filter((g, i) => XLET.has(chars[i])).map(g => g.y1 - g.y0 + 1));
-  return groups.map((g, i) => ({ ch: chars[i], g, mask, w, h, base, xh }));
+const med = (v, q = 0.5) => { const s = [...v].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * q))] : null; };
+
+// Ganze Seite → Tintengruppen (Buchstaben samt i-Punkten) je Zeile, mit Grundlinie und x-Höhe der Zeile (Pixel).
+// Ohne Texterkennung: welcher Buchstabe es ist, entscheidet danach buchstaben.js.
+export function pageLetters(img) {
+  const w = img.width, h = img.height, mask = inkMask(img, 0, 0, w, h);
+  let comps = components(mask, w, h);
+  if (!comps.length) return [];
+  const hgt = c => c.y1 - c.y0 + 1, cy = c => (c.y0 + c.y1) / 2;
+  const area = med(comps.map(c => c.px.length));
+  const mainH = med(comps.filter(c => c.px.length >= area).map(hgt));
+  comps = comps.filter(c => hgt(c) < 4 * mainH && c.x1 - c.x0 < 8 * mainH); // Linien, Rahmen, Zeichnungen weg
+  const lines = [];
+  for (const c of comps.filter(c => hgt(c) >= 0.5 * mainH).sort((a, b) => cy(a) - cy(b))) {
+    const l = lines.find(l => Math.abs(l.cy - cy(c)) < 0.5 * mainH);
+    if (l) { l.comps.push(c); l.cy += (cy(c) - l.cy) / l.comps.length; } else lines.push({ cy: cy(c), comps: [c] });
+  }
+  if (!lines.length) return [];
+  // Kleines (Punkte, Kommas, Striche) zur nächsten Zeile; i-Punkte liegen über ihrer Zeile, daher nach unten bevorzugt
+  for (const c of comps.filter(c => hgt(c) < 0.5 * mainH)) {
+    const d = l => (cy(c) < l.cy ? (l.cy - cy(c)) * 0.6 : cy(c) - l.cy);
+    lines.reduce((a, b) => (d(b) < d(a) ? b : a)).comps.push(c);
+  }
+  const out = [];
+  for (const l of lines) {
+    const groups = groupColumns(l.comps), big = groups.filter(g => hgt(g) >= 0.5 * mainH);
+    const base = med(big.map(g => g.y1));
+    // x-Höhe: die kleineren der Gruppen auf der Grundlinie (x-Buchstaben sind die häufigsten)
+    const xh = med(big.filter(g => Math.abs(g.y1 - base) < 0.3 * mainH).map(hgt), 0.35) || mainH;
+    for (const g of groups) out.push({ g, mask, w, h, base, xh });
+  }
+  // Zeile nur aus Großbuchstaben/Ziffern (Überschrift): ihre „x-Höhe“ ist die Versalhöhe → die der Seite nehmen
+  const pageXh = med([...new Set(out.map(o => o.xh))]);
+  for (const o of out) if (o.xh > 1.25 * pageXh) o.xh = pageXh;
+  return out;
 }
 
 // Buchstabe → Striche im Maß der Schrift und Ampel ('ok' übernehmen, 'check' prüfen, 'bad' weglassen).
