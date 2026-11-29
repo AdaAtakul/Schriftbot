@@ -129,11 +129,11 @@ Oben links auf **Als Text** umschalten. Statt jedes Zeichen einzeln schreibst du
 
 ### Aus Scan übernehmen (Beta)
 
-Oben links auf **Aus Scan** umschalten und eine digital geschriebene Seite hochladen (Bild oder PDF, z. B. aus GoodNotes). DeineSchrift findet Zeilen und freistehende Buchstaben und erkennt sie **auf dem Gerät** – ohne Schlüssel, ohne Upload.
+Oben links auf **Aus Scan** umschalten und eine digital geschriebene Seite hochladen. Am besten als **PDF-Export aus GoodNotes**: Dessen Texterkennung steckt unsichtbar im PDF, DeineSchrift weiß dadurch, welches Wort wo steht, und zerlegt es in deine Buchstaben – auch verbundene Schrift. Bei Bildern erkennt DeineSchrift jeden Buchstaben selbst. Alles läuft **auf dem Gerät** – ohne Schlüssel, ohne Upload.
 
 - Ampel je Variante: grün übernehmen, gelb prüfen, rot weggelassen. Antippen schaltet eine Variante an oder aus.
 - Ziel wählbar: aktuelle oder neue Handschrift. Nur freie Varianten werden gefüllt.
-- Sich berührende Buchstaben (Schreibschrift) werden übersprungen. **Fehlende selbst schreiben** springt zur Einzel-Aufnahme.
+- Bei Bildern ohne Text werden sich berührende Buchstaben per Erkennung zerlegt; das ist deutlich unsicherer als mit GoodNotes-PDF. **Fehlende selbst schreiben** springt zur Einzel-Aufnahme.
 
 ### Mitgelieferte Schriften
 
@@ -185,7 +185,7 @@ Deine Handschriften liegen nur im Speicher von Safari auf diesem iPad. Wird die 
 ## 5. Updates einspielen
 
 1. Geänderte Dateien in GitHub hochladen (gleiche Stelle, überschreiben).
-2. In `sw.js` die Zeile `const VERSION = 'v57';` hochzählen (z. B. auf `'v58'`). **Ohne diesen Schritt sieht das iPad die alten Dateien.**
+2. In `sw.js` die Zeile `const VERSION = 'v58';` hochzählen (z. B. auf `'v59'`). **Ohne diesen Schritt sieht das iPad die alten Dateien.**
 3. App auf dem iPad öffnen. Nach ein paar Sekunden erscheint „Eine neue Version ist bereit“ → **Neu laden**.
 
 ## 6. Probleme lösen
