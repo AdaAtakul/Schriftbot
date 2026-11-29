@@ -1,5 +1,5 @@
 // Bei jeder Änderung an den Dateien VERSION hochzählen, sonst sieht das iPad die alte Version.
-const VERSION = 'v56';
+const VERSION = 'v57';
 const CACHE = 'handschrift-' + VERSION;
 const FILES = [
   './',
@@ -21,6 +21,8 @@ const FILES = [
   'js/vorschau-daten.js',
   'js/gemini.js',
   'js/kiblatt.js',
+  'js/scan.js',
+  'js/scanui.js',
   'js/tutorial.js',
   'js/aufnahme.js',
   'js/export.js',

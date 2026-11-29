@@ -1225,3 +1225,27 @@ select:not([multiple]) { background-image: var(--chev) !important; background-re
 .view-blatt .inspector #field-text { min-height: 90px; }
 .sheet-open-alt { margin-top: 10px; }
 .view-blatt:not(.has-sheet) .sheet-open-alt { display: none; }
+
+/* Eigene Schrift → Aus Scan (Beta) */
+.scan-recorder { overflow-y: auto; }
+.scan-start { max-width: 520px; margin: 40px auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.scan-start h2 { margin: 0; }
+.scan-stage { position: relative; align-self: center; max-width: 100%; border-radius: 12px; overflow: hidden; box-shadow: var(--shadow-2); }
+.scan-stage canvas { display: block; max-width: 100%; max-height: 70vh; width: auto; height: auto; background: #fff; }
+.scan-stage .sheet-scan-pill { bottom: 20px; }
+.scan-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 20px; align-items: flex-start; }
+.scan-head progress { width: 100%; max-width: 280px; }
+.scan-head .hint { margin: 2px 0 6px; min-height: 0; }
+.scan-actions { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 240px; }
+.scan-legend { display: flex; align-items: center; gap: 6px; }
+.scan-legend .dot { width: 10px; height: 10px; border-radius: 50%; margin-left: 6px; }
+.dot.ok { background: var(--ok); } .dot.check { background: var(--warn); } .dot.bad { background: var(--danger); }
+.scan-grid { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.scan-char { display: flex; align-items: center; gap: 4px; }
+.scan-char-label { width: 1.4em; font-weight: 700; text-align: center; color: var(--ink-2, inherit); }
+.scan-tile { padding: 0; min-height: 0; border-radius: 10px; border: 2px solid var(--ok); background: var(--panel); line-height: 0; }
+.scan-tile.check { border-color: var(--warn); } .scan-tile.bad { border-color: var(--danger); }
+.scan-tile[aria-pressed="false"] { opacity: .35; border-style: dashed; }
+.scan-missing { margin-top: 18px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); }
+.scan-missing[hidden] { display: none; }
+.scan-missing-list { margin: 6px 0 10px; font-size: 1.1rem; letter-spacing: .12em; word-break: break-all; }

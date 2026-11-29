@@ -4,6 +4,7 @@ import {
 import { alignAll, progress } from './profile.js';
 import { initAufnahme } from './aufnahme.js';
 import { initTextAufnahme } from './textaufnahme.js';
+import { initScan } from './scanui.js';
 import { initProfil } from './profil.js';
 import { initSchreiben } from './schreiben.js';
 import { initBlatt } from './blattui.js';
@@ -119,6 +120,7 @@ try {
 let schreiben;
 const aufnahme = initAufnahme(own, () => schreiben.sync()); // Schriftgröße im Schreiben-Tab nachziehen
 initTextAufnahme(own, aufnahme.refresh);
+initScan(own, aufnahme.refresh);
 schreiben = initSchreiben(profile, aufnahme.refresh); // rendert neu, sobald der Tab sichtbar wird
 initProfil(own);
 // Früher gab es eine KI mit API-Schlüssel: einen gespeicherten Schlüssel vom Gerät löschen.

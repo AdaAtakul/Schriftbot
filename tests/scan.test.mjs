@@ -1,0 +1,37 @@
+// Selbsttest für den Scan-Import: node tests/scan.test.mjs
+import assert from 'node:assert/strict';
+import { lettersOfWord, toGlyph, components, inkMask } from '../js/scan.js';
+
+// Künstliche Seite: weiß, helle Papierlinie, dicke schwarze Striche
+const W = 200, H = 80, img = { width: W, height: H, data: new Uint8ClampedArray(W * H * 4).fill(255) };
+const dot = (cx, cy, r, v = 20) => {
+  for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) {
+    if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r && x >= 0 && y >= 0 && x < W && y < H) img.data.set([v, v, v, 255], (y * W + x) * 4);
+  }
+};
+const line = (x0, y0, x1, y1) => { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0)); for (let k = 0; k <= n; k++) dot(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n, 1.6); };
+for (let x = 0; x < W; x++) img.data.set([208, 210, 211, 255], (61 * W + x) * 4); // Papierlinie (hell)
+// „oil“: Grundlinie y = 60, x-Höhe 20 px
+for (let a = 0; a < 64; a++) dot(20 + 9 * Math.cos(a / 10), 50 + 9 * Math.sin(a / 10), 1.6); // o
+line(45, 41, 45, 60); dot(45, 33, 2.2); // i mit Punkt
+line(60, 22, 60, 60); // l
+// „nn“, das sich berührt
+line(110, 41, 110, 60); line(110, 44, 122, 42); line(122, 42, 122, 60); line(122, 60, 126, 42); line(126, 42, 136, 44); line(136, 44, 136, 60);
+
+assert.equal(components(inkMask(img, 0, 0, W, H), W, H).length >= 4, true, 'Papierlinie zählt nicht als Tinte');
+const word = lettersOfWord(img, 'oil', { x: 5, y: 15, w: 65, h: 50 });
+assert.deepEqual(word.map(l => l.ch), ['o', 'i', 'l'], 'drei freistehende Buchstaben, i-Punkt gehört zum i');
+assert.equal(word[1].g.parts, 2, 'i besteht aus Stamm und Punkt');
+assert.ok(Math.abs(word[0].xh - 21) <= 2, 'x-Höhe aus dem o');
+assert.ok(Math.abs(word[0].base + 15 - 60) <= 2, 'Grundlinie (Ausschnitt-Koordinaten, Kasten beginnt bei y 15)');
+const gl = word.map(l => toGlyph(l));
+assert.deepEqual(gl.map(g => g.status), ['ok', 'ok', 'ok'], gl.map(g => g.why).join(' | '));
+const ys = g => g.strokes.flat().map(p => p[1]);
+assert.ok(Math.max(...ys(gl[0])) > -0.15 && Math.min(...ys(gl[0])) < -0.8, 'o reicht von Grundlinie bis x-Höhe');
+assert.ok(Math.min(...ys(gl[2])) < -1.6, 'l reicht über die x-Höhe');
+assert.ok(gl[1].strokes.length >= 2, 'i: Stamm und Punkt als eigene Striche');
+assert.ok(gl.every(g => g.strokes.every(s => s.every(p => p.length === 4))), 'Format [x, y, Druck, ms]');
+assert.deepEqual(lettersOfWord(img, 'nn', { x: 100, y: 30, w: 45, h: 35 }), [], 'berührende Buchstaben werden übersprungen');
+// Falsche Größe: als „a“ ausgegebenes l wird rot
+assert.equal(toGlyph({ ...word[2], ch: 'a' }).status, 'bad');
+console.log('OK – Scan-Import');

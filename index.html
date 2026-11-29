@@ -191,6 +191,7 @@
         <div class="mode-switch" role="group" aria-label="Art der Aufnahme">
           <button data-mode="einzeln" aria-pressed="true">Einzeln</button>
           <button data-mode="text" aria-pressed="false">Als Text</button>
+          <button data-mode="scan" aria-pressed="false">Aus Scan</button>
         </div>
         <div class="progress">
           <strong id="progress-text"></strong>
@@ -245,6 +246,48 @@
         </div>
         <p id="text-hint" class="hint"></p>
         <div id="text-page-wrap" class="text-page-wrap"><canvas id="text-page"></canvas></div>
+      </div>
+      <div id="scan-recorder" class="recorder scan-recorder" hidden>
+        <div id="scan-start" class="scan-start">
+          <h2>Aus Scan <span class="beta">Beta</span></h2>
+          <p class="hint">Lade eine digital geschriebene Seite hoch (Bild oder PDF, z. B. aus GoodNotes). Gemini liest deine Wörter, DeineSchrift übernimmt alle Buchstaben, die frei stehen. Fehlende schreibst du danach selbst.</p>
+          <button id="scan-pick" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>Seite wählen</button>
+          <input type="file" id="scan-file" accept="image/*,.pdf,application/pdf" class="visually-hidden" aria-label="Seite mit deiner Handschrift wählen" tabindex="-1">
+          <p class="hint small">Braucht deinen eigenen Gemini-Schlüssel (unter „PDF ausfüllen“ → „KI-Hilfe“). Die Seite geht direkt von deinem Gerät an Google. Beta: Es kann zu Fehlern kommen.</p>
+        </div>
+        <div id="scan-stage" class="scan-stage" hidden>
+          <canvas id="scan-preview" aria-hidden="true"></canvas>
+          <div class="sheet-scan">
+            <div class="sheet-scan-line" aria-hidden="true"></div>
+            <div class="sheet-scan-pill" role="status" aria-live="polite"><span class="sheet-scan-dot" aria-hidden="true"></span><span id="scan-status"></span><button type="button" id="scan-cancel" class="link-btn">Abbrechen</button></div>
+          </div>
+        </div>
+        <div id="scan-result" class="scan-result" hidden>
+          <div class="scan-head">
+            <div>
+              <strong id="scan-file-name"></strong>
+              <p id="scan-coverage" class="hint small"></p>
+              <progress id="scan-bar"></progress>
+              <p class="scan-legend hint small"><span class="dot ok"></span>übernehmen <span class="dot check"></span>prüfen <span class="dot bad"></span>weggelassen</p>
+            </div>
+            <div class="scan-actions">
+              <span class="hint small">Übernehmen in</span>
+              <div class="seg" role="group" aria-label="Ziel">
+                <button data-scan-target="own" aria-pressed="true" id="scan-own-name">Meine Schrift</button>
+                <button data-scan-target="new" aria-pressed="false">Neue Handschrift</button>
+              </div>
+              <button id="scan-import" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span id="scan-import-label"></span></button>
+              <button id="scan-again" class="ghost small">Anderen Scan wählen</button>
+            </div>
+          </div>
+          <p class="hint small">Tippe eine Variante an, um sie aus- oder einzuschalten. Vorhandene Aufnahmen bleiben erhalten.</p>
+          <div id="scan-grid" class="scan-grid"></div>
+          <div id="scan-missing-box" class="scan-missing">
+            <strong>Fehlen noch (<span id="scan-missing-count"></span>)</strong>
+            <p id="scan-missing" class="scan-missing-list"></p>
+            <button id="scan-write-missing"><svg class="icon" aria-hidden="true"><use href="#i-nib"/></svg>Fehlende selbst schreiben</button>
+          </div>
+        </div>
       </div>
       <div id="single-recorder" class="recorder">
         <div class="recorder-head">
