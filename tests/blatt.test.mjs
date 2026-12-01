@@ -1,7 +1,7 @@
 // Selbsttest für das Arbeitsblatt: node tests/blatt.test.mjs
 import assert from 'node:assert/strict';
 import { emptyProfile, variantsOf } from '../js/profile.js';
-import { findBlueBlocks, eraseBlue, freeBelow, joinText, detect, layoutField, isBlue, aiFields, cleanAnswerText } from '../js/blatt.js';
+import { findBlueBlocks, eraseBlue, freeBelow, joinText, detect, layoutField, isBlue, aiFields, cleanAnswerText, findLines, markItems } from '../js/blatt.js';
 
 // Künstliche Seite: 210 × 297 mm bei 4 Pixeln je mm, schwarzer Aufgabentext, blaue Antworten darunter
 const dpmm = 4, W = 210 * dpmm, H = 297 * dpmm;
@@ -133,3 +133,31 @@ assert.equal(aiFields([{ page: 1, box_2d: [100, 100, 150, 600], text: '1. Verwal
   assert.deepEqual(res, [{ fill: 'leer', text: 'Verwaltung' }]);
 }
 console.log('OK – KI-Felder');
+
+// Antwortlinien: dünne, leicht schräge Linie und Unterstrich mitten im Satz ja; Textzeile und dicker Balken nein
+{
+  const W2 = 210 * dpmm, H2 = 80 * dpmm, pg = { data: new Uint8ClampedArray(W2 * H2 * 4).fill(255), width: W2, height: H2 };
+  const dot = (x, y, g = 30) => { const i = (Math.round(y) * W2 + Math.round(x)) * 4; pg.data[i] = pg.data[i + 1] = pg.data[i + 2] = g; };
+  for (let x = 20 * dpmm; x < 120 * dpmm; x++) dot(x, 20 * dpmm + (x - 20 * dpmm) * 0.01, 160); // blass, 0,6° schräg
+  for (let x = 30 * dpmm; x < 60 * dpmm; x++) { const i = 2 * (x - 30 * dpmm); for (let k = 0; k < 2; k++) dot(x + 0, 40 * dpmm + k); }
+  for (let x = 10 * dpmm; x < 29 * dpmm; x++) for (let y = 37 * dpmm; y < 40 * dpmm; y++) if (x % 3 && y % 2) dot(x, y); // Text davor
+  for (let x = 20 * dpmm; x < 150 * dpmm; x++) for (let y = 55 * dpmm; y < 59 * dpmm; y++) dot(x, y); // Balken 4 mm
+  for (let x = 20 * dpmm; x < 150 * dpmm; x++) for (let y = 68 * dpmm; y < 70 * dpmm; y++) if (x % 4 && (x + y) % 3) dot(x, y); // Textzeile
+  const lines = findLines(pg, dpmm);
+  assert.equal(lines.length, 2, JSON.stringify(lines));
+  assert.ok(Math.abs(lines[0].x - 20) < 1 && Math.abs(lines[0].w - 100) < 2 && Math.abs(lines[0].y - 20.5) < 1, 'schräge Linie');
+  assert.ok(Math.abs(lines[1].x - 30) < 1 && Math.abs(lines[1].w - 30) < 2 && Math.abs(lines[1].y - 40) < 1, 'Unterstrich');
+}
+console.log('OK – Antwortlinien');
+
+// Nummerierte Linien → Felder; leere Antwort (Trennlinie) gibt kein Feld; Seiten ab 0 werden erkannt
+{
+  const pages = [{ w: 210, h: 297 }], marks = [{ page: 0, x: 20, y: 30, w: 100 }, { page: 0, x: 30, y: 60, w: 40 }];
+  const items = markItems({ antworten: [{ nr: 1, text: '' }, { nr: '2', text: '1. Verwaltung' }, { nr: 9, text: 'x' }] }, marks, pages);
+  assert.equal(items.length, 1);
+  const [f] = aiFields(items, pages);
+  assert.equal(f.text, 'Verwaltung');
+  assert.ok(Math.abs(f.x - 30) < 0.5 && Math.abs(f.w - 40) < 0.5 && Math.abs(f.y + f.h - 61) < 0.6, JSON.stringify(f)); // schreibt auf der Linie
+  assert.equal(aiFields([{ page: 0, box_2d: [100, 100, 105, 600], text: 'a' }], pages).length, 1, 'Seite ab 0');
+}
+console.log('OK – nummerierte Linien');

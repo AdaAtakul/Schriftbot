@@ -18,6 +18,17 @@ const FILL = 'Du hilfst, ein Arbeitsblatt auszufüllen. Du bekommst die Seiten a
 // Festes Antwortformat, damit Gemini die Liste nicht anders verpackt
 const SCHEMA = { type: 'ARRAY', items: { type: 'OBJECT', properties: {
   page: { type: 'INTEGER' }, box_2d: { type: 'ARRAY', items: { type: 'INTEGER' } }, text: { type: 'STRING' } }, required: ['page', 'box_2d', 'text'] } };
+// Mit gefundenen Antwortlinien: Gemini muss die Stellen nicht selbst suchen, nur die nummerierten Linien beantworten
+const FILL_MARKS = 'Du hilfst, ein Arbeitsblatt auszufüllen. Du bekommst die Seiten als Bilder und optional Material. ' +
+  'Auf den Bildern sind die Antwortlinien rot umrahmt und mit einer roten Nummer versehen. Gib in „antworten“ für jede Nummer einen Eintrag: ' +
+  'nr und text, also was auf diese Linie geschrieben wird – bei Lückensätzen nur die fehlenden Wörter, so dass der Satz grammatisch passt ' +
+  '(kein Punkt am Ende, wenn der Satz danach weitergeht). Ist eine markierte Linie keine Stelle für eine Antwort (Trennlinie, Kopfzeile, Unterstreichung), ' +
+  'gib text leer zurück. Sonst ist text nie leer: Nutze vor allem das Material; steht die Antwort weder auf dem Blatt noch im Material ' +
+  '(z. B. ein fehlendes Organigramm), schreibe die wahrscheinlichste passende Antwort. Freie Stellen ohne rote Markierung (Kästen, leere Zeilen) ' +
+  'gibst du in „weitere“ an: page (ab 1), box_2d [ymin, xmin, ymax, xmax] normiert auf 0 bis 1000 und text. ' + RULES;
+const SCHEMA_MARKS = { type: 'OBJECT', properties: {
+  antworten: { type: 'ARRAY', items: { type: 'OBJECT', properties: { nr: { type: 'INTEGER' }, text: { type: 'STRING' } }, required: ['nr', 'text'] } },
+  weitere: SCHEMA }, required: ['antworten'] };
 const FIELD = 'Du hilfst, eine einzelne Stelle auf einem Arbeitsblatt auszufüllen. Du bekommst die Seite als Bild, die Lage der Stelle ' +
   '(box_2d: ymin, xmin, ymax, xmax, normiert 0 bis 1000) und optional Material. Antworte nur mit dem Text, der an diese Stelle gehört. Steht die Antwort weder auf dem Blatt noch im Material, schreibe die wahrscheinlichste passende Antwort. ' + RULES;
 
@@ -169,17 +180,25 @@ export function initKiBlatt({ ai, insertIntoField }) {
       ai.setBusy(false);
     }
   }
-  async function sheetParts(onlyPage) {
-    const imgs = await ai.pageImages();
+  async function sheetParts(onlyPage, marks) {
+    const imgs = await ai.pageImages(marks);
     return imgs.flatMap((data, i) => (onlyPage && onlyPage !== i + 1 ? [] : [textPart(`Arbeitsblatt „${ai.sheetName()}“, Seite ${i + 1}:`), filePart('image/jpeg', data)]));
   }
   $('ki-fill').addEventListener('click', () => run('Blatt wird vorbereitet …', async (signal, step) => {
-    const parts = [...await sheetParts(), ...materialParts()];
+    const marks = ai.answerLines(); // Antwortlinien findet DeineSchrift selbst; Gemini beantwortet sie nur noch
+    const parts = [...await sheetParts(undefined, marks), ...materialParts()];
     if (partsBytes(parts) > MAX_BYTES) throw new Error('Blatt und Material sind zusammen zu groß (über 15 MB). Nimm weniger Material mit.');
-    step('Gemini liest das Blatt …');
-    const items = await generate({ system: FILL, parts, schema: SCHEMA, temperature: 0.3, signal });
-    const { filled, empty } = ai.addAiFields(items);
-    if (!filled && !empty) return 'Gemini hat keine freie Stelle erkannt. Tippe auf eine Stelle und nutze „KI-Antwort“.';
+    step(marks.length ? `Gemini beantwortet ${marks.length} Lücken …` : 'Gemini liest das Blatt …');
+    const answer = marks.length
+      ? await generate({ system: FILL_MARKS, parts, schema: SCHEMA_MARKS, temperature: 0.3, signal })
+      : await generate({ system: FILL, parts, schema: SCHEMA, temperature: 0.3, signal });
+    const { filled, empty } = ai.addAiFields(answer, marks.length ? marks : undefined);
+    if (!filled && !empty) {
+      console.warn('Gemini-Antwort ohne verwertbare Felder:', answer); // zur Fehlersuche
+      const got = (marks.length ? answer?.antworten : answer)?.length || 0;
+      return got ? `Gemini hat ${got} Einträge geschickt, aber keiner passte zu einer Stelle auf dem Blatt. Versuch es noch einmal.`
+        : 'Gemini hat keine Antworten geliefert. Versuch es noch einmal oder tippe auf eine Stelle und nutze „KI-Antwort“.';
+    }
     const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
     const tip = material.some(m => m.on) ? '' : ' Tipp: Häng fehlendes Material (z. B. ein Organigramm) an, dann stimmen die Antworten.';
     return [filled && `${n(filled, 'Antwort', 'Antworten')} eingetragen`, empty && `${n(empty, 'Feld', 'Felder')} leer`]

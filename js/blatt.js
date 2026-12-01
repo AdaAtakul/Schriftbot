@@ -238,6 +238,72 @@ export function detect(img, dpmm, items = []) {
   return { fields, clean };
 }
 
+// Antwortlinien finden (Unterstriche „____“, Schreiblinien): waagerechte, dünne Striche ab 12 mm Länge.
+// Gelesen wird in Bändern von 3 Pixelzeilen, damit leicht schräg gescannte Linien nicht zerfallen; kleine Lücken
+// werden überbrückt, Stücke auf gleicher Höhe zusammengesetzt. Dicke Balken und Textzeilen zählen nicht.
+// Gibt [{ x, y, w }] in mm zurück, y = Höhe der Linie, sortiert nach Lesereihenfolge.
+export function findLines(img, dpmm) {
+  const { width: W, height: H, data } = img, gap = Math.max(1, Math.round(0.6 * dpmm));
+  const level = lim => (x, y) => { if (y < 0 || y >= H) return 0; const i = (y * W + x) * 4; return data[i] + data[i + 1] + data[i + 2] < lim ? 1 : 0; };
+  const ink = level(630), dark = level(510); // ink: auch blasse Scan-Linien (Grau bis ~210); dark: echte Schrift
+  // Linienpunkt: Tinte im Band und in dieser Spalte darüber und darunter frei – so hängt sich keine Schrift an
+  const band = (x, y) => (ink(x, y) | ink(x, y + 1) | ink(x, y + 2)) & (1 - dark(x, y - 3)) & (1 - dark(x, y + 5));
+  const share = (f, y, x0, x1) => { let n = 0; for (let x = x0; x <= x1; x++) n += f(x, y); return n / (x1 - x0 + 1); };
+  // 1. Stücke: Läufe im Band, über benachbarte Bänder zusammengefasst
+  const pieces = [];
+  for (let y = 0; y < H - 2; y++) {
+    for (let x = 0; x < W;) {
+      if (!band(x, y)) { x++; continue; }
+      let end = x, miss = 0;
+      for (let k = x + 1; k < W && miss <= gap; k++) { if (band(k, y)) { end = k; miss = 0; } else miss++; }
+      if (end - x + 1 >= 4 * dpmm) {
+        const s = pieces.find(o => o.y1 >= y - 1 && Math.min(o.x1, end) - Math.max(o.x0, x) > 0.5 * Math.min(o.x1 - o.x0, end - x));
+        if (s) { s.y1 = y; s.x0 = Math.min(s.x0, x); s.x1 = Math.max(s.x1, end); } else pieces.push({ x0: x, x1: end, y0: y, y1: y });
+      }
+      x = end + 1;
+    }
+  }
+  // 2. Echte Linienstücke: dünn, fast lückenlos, darüber und darunter frei (eine Textzeile ist nichts davon)
+  const thin = pieces.filter(s => {
+    // Spalten, in denen die (evtl. schräge) Linie als dünner Strich liegt; Schrift hat dazwischen senkrechte Striche
+    let filled = 0;
+    const stroke = Math.max(3, Math.round(0.5 * dpmm));
+    for (let x = s.x0; x <= s.x1; x++) {
+      let n = 0;
+      for (let y = s.y0; y <= s.y1 + 2; y++) n += ink(x, y);
+      if (n >= 1 && n <= stroke) filled++;
+    }
+    return s.y1 - s.y0 <= Math.max(3, 1.2 * dpmm) + 0.015 * (s.x1 - s.x0) && filled / (s.x1 - s.x0 + 1) > 0.85 // Höhe darf mit der Schräge wachsen
+      && share(dark, s.y0 - 2, s.x0, s.x1) < 0.25 && share(dark, s.y1 + 5, s.x0, s.x1) < 0.25;
+  }).sort((a, b) => a.x0 - b.x0);
+  // 3. Stücke auf gleicher Höhe zu einer Linie verbinden
+  const lines = [];
+  for (const s of thin) {
+    // mit dem Ende der Linie vergleichen (nicht der mittleren Höhe), damit lange, schräg gescannte Linien zusammenbleiben
+    const cy = (s.y0 + s.y1) / 2 + 1, l = lines.find(o => Math.abs(o.end - cy) <= 0.8 * dpmm && s.x0 - o.x1 <= 2 * dpmm);
+    if (l) { l.x1 = Math.max(l.x1, s.x1); l.end = cy; l.sum += cy; l.n++; } else lines.push({ x0: s.x0, x1: s.x1, end: cy, sum: cy, n: 1 });
+  }
+  return lines.filter(l => l.x1 - l.x0 + 1 >= 12 * dpmm)
+    .map(l => ({ x: l.x0 / dpmm, y: l.sum / l.n / dpmm, w: (l.x1 - l.x0 + 1) / dpmm }))
+    .sort((a, b) => (Math.abs(a.y - b.y) < 3 ? a.x - b.x : a.y - b.y));
+}
+
+// Antworten der KI zu nummerierten Antwortlinien → Einträge für aiFields.
+// answer: { antworten: [{ nr, text }], weitere: [{ page, box_2d, text }] } (oder nur die Liste der antworten),
+// marks: [{ page (ab 0), x, y, w }] in mm, Nummer = Index + 1; pages: [{ w, h }] in mm.
+// Leere Antwort = keine Antwortstelle (z. B. Trennlinie) → kein Feld.
+export function markItems(answer, marks, pages) {
+  const list = Array.isArray(answer) ? answer : answer?.antworten || [];
+  const out = [];
+  for (const a of list) {
+    const m = marks[Math.round(Number(a?.nr)) - 1], text = cleanAnswerText(a?.text);
+    if (!m || !text) continue;
+    const pg = pages[m.page], n = v => Math.round(v * 1000);
+    out.push({ page: m.page + 1, box_2d: [n((m.y - 0.5) / pg.h), n(m.x / pg.w), n((m.y + 0.5) / pg.h), n((m.x + m.w) / pg.w)], text });
+  }
+  return [...out, ...(Array.isArray(answer?.weitere) ? answer.weitere : [])];
+}
+
 // KI-Antworten in Felder umrechnen. items: [{ page (ab 1), box_2d: [ymin, xmin, ymax, xmax] 0–1000, text }]
 // (auch in ein Objekt verpackt oder mit Zahlen als Text); leerer Text = Stelle gefunden, Antwort unbekannt → leeres Feld.
 // pages: [{ w, h }] in mm, existing: vorhandene Felder. Stellen, die ein vorhandenes Feld überdecken, entfallen.
@@ -250,8 +316,9 @@ export function aiFields(items, pages, existing = []) {
     return w > 0 && h > 0 && w * h > 0.3 * Math.min(a.w * a.h, b.w * b.h);
   };
   const list = Array.isArray(items) ? items : Object.values(items || {}).find(Array.isArray) || [];
+  const base = list.some(it => Number(it?.page) === 0) ? 0 : 1; // manche Antworten zählen Seiten ab 0
   for (const it of list) {
-    const pi = Math.round(Number(it?.page ?? 1)) - 1, pg = pages[pi], b = Array.isArray(it?.box_2d) ? it.box_2d.map(Number) : null;
+    const pi = Math.round(Number(it?.page ?? base)) - base, pg = pages[pi], b = Array.isArray(it?.box_2d) ? it.box_2d.map(Number) : null;
     const text = cleanAnswerText(it?.text);
     if (!pg || !b || b.length !== 4 || !b.every(Number.isFinite)) continue;
     const [y0, x0, y1, x1] = b.map(v => Math.min(1000, Math.max(0, v)) / 1000);

@@ -1,6 +1,6 @@
 // Modul 4: Arbeitsblatt. PDF oder Foto öffnen, blaue Antworten werden erkannt, vom Blatt entfernt und
 // an derselben Stelle in Handschrift gesetzt. Felder lassen sich verschieben, in der Größe ziehen und neu aufziehen.
-import { detect, layoutField, eraseBlue, aiFields } from './blatt.js';
+import { detect, layoutField, eraseBlue, aiFields, findLines, markItems } from './blatt.js';
 import { importFile } from './pdfimport.js';
 import { current, options, inkColor } from './schreiben.js';
 import { drawPage } from './render.js';
@@ -468,9 +468,17 @@ export function initBlatt(profile) {
   }
   const selectedField = () => { const f = sel(); return f ? { number: fields.indexOf(f) + 1, page: f.page + 1, text: f.text || '' } : null; };
   // ---------- Für die KI (kiblatt.js) ----------
-  // Seiten als JPEG (Base64), längste Seite höchstens 1600 px – reicht zum Lesen und hält die Anfrage klein
-  async function pageImages() {
-    return Promise.all(clean.map(async c => {
+  // Antwortlinien aller Seiten (mm), in Lesereihenfolge; Nummer = Index + 1
+  function answerLines() {
+    return clean.flatMap((c, page) => {
+      const img = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, c.width, c.height);
+      return findLines(img, c.width / sheet.pages[page].w).map(l => ({ ...l, page }));
+    });
+  }
+  // Seiten als JPEG (Base64), längste Seite höchstens 1600 px – reicht zum Lesen und hält die Anfrage klein.
+  // marks: Antwortlinien, die rot umrahmt und nummeriert eingezeichnet werden (nur für die KI, nicht im Blatt)
+  async function pageImages(marks = []) {
+    return Promise.all(clean.map(async (c, page) => {
       const k = Math.min(1, 1600 / Math.max(c.width, c.height));
       const t = document.createElement('canvas');
       t.width = Math.round(c.width * k);
@@ -479,13 +487,30 @@ export function initBlatt(profile) {
       ctx.fillStyle = '#fff';
       ctx.fillRect(0, 0, t.width, t.height);
       ctx.drawImage(c, 0, 0, t.width, t.height);
+      const s = t.width / sheet.pages[page].w; // Pixel je mm im Bild
+      ctx.lineWidth = Math.max(2, 0.4 * s);
+      ctx.font = `bold ${Math.round(3 * s)}px sans-serif`;
+      ctx.textBaseline = 'bottom';
+      // Nummer in die freie Fläche über der Linie, damit der Text der Aufgabe lesbar bleibt
+      marks.forEach((m, i) => {
+        if (m.page !== page) return;
+        ctx.strokeStyle = '#e00000';
+        ctx.strokeRect(m.x * s, (m.y - 5) * s, m.w * s, 6 * s);
+        const label = String(i + 1), lw = ctx.measureText(label).width + 0.8 * s;
+        ctx.fillStyle = '#e00000';
+        ctx.fillRect(m.x * s + 0.5 * s, (m.y - 4.5) * s, lw, 3.4 * s);
+        ctx.fillStyle = '#fff';
+        ctx.fillText(label, m.x * s + 0.9 * s, (m.y - 1.2) * s);
+      });
       const url = t.toDataURL('image/jpeg', 0.82);
       t.width = t.height = 0;
       return url.slice(url.indexOf(',') + 1);
     }));
   }
-  // KI-Antworten als neue Felder anlegen; gibt die Anzahl zurück
-  function addAiFields(items) {
+  // KI-Antworten als neue Felder anlegen; gibt die Anzahl zurück. marks: nummerierte Antwortlinien,
+  // dann ist items die Antwort zu den Nummern ({ antworten, weitere })
+  function addAiFields(items, marks) {
+    if (marks) items = markItems(items, marks, sheet.pages);
     const res = aiFields(items, sheet.pages, fields);
     for (const r of res.filter(r => r.fill)) { const f = fields.find(x => x.id === r.fill); if (f) f.text = r.text; } // leere Felder füllen
     const add = res.filter(r => !r.fill).map(f => ({ id: uid(), ...f, auto: true, seed: newSeed() }));
@@ -512,6 +537,6 @@ export function initBlatt(profile) {
     const pg = sheet.pages[f.page], n = v => Math.round(v * 1000);
     return { page: f.page + 1, box_2d: [n(f.y / pg.h), n(f.x / pg.w), n((f.y + f.h) / pg.h), n((f.x + f.w) / pg.w)], text: f.text || '' };
   }
-  const ai = { hasSheet: () => !!sheet, sheetName: () => sheet?.name || '', pageImages, addAiFields, selectedBox, setBusy, scan, onCancel: fn => { cancel = fn; }, status: t => { statusEl.textContent = t; } };
+  const ai = { hasSheet: () => !!sheet, sheetName: () => sheet?.name || '', pageImages, answerLines, addAiFields, selectedBox, setBusy, scan, onCancel: fn => { cancel = fn; }, status: t => { statusEl.textContent = t; } };
   return { render: () => { cache.clear(); renderAll(); syncEditor(); }, insertIntoField, selectedField, ai };
 }
