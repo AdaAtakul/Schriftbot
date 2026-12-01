@@ -19,6 +19,7 @@ export const DEFAULTS = {
   // strike 0..1: Durchstreichen – wie oft ein Wort erst falsch geschrieben und durchgestrichen wird
   // wobble 0..1: Zeilen & Druck – schwankende Zeilen, Druck je Wort, nachlassend zum Zeilenende
   // (alt: mistakes 0..1 setzt beide zugleich; ohne Angabe 0)
+  cell: 0,          // Kästchenbreite in mm (Karo): Ziffern und Mathezeichen belegen je ein Kästchen, 0 = aus
   ruled: false,     // true: Grundlinien rasten auf Papierlinien ein
   lineSpacing: 8.8, // Abstand der Papierlinien in mm
   lineTop: 20,      // Lage der ersten Papierlinie in mm von oben
@@ -99,7 +100,14 @@ const ALIASES = {
   '’': ["'", '‘'], '‘': ["'"], '‚': [','], '”': ['“', '"'], '“': ['"'], '„': ['"'],
   '–': ['-'], '—': ['–', '-'], '…': ['...'], '\t': [' '], ' ': [' '],
   'ß': ['ss'], // fehlt das ß (z. B. in mitgelieferten Schriften), dann „ss“
+  '×': ['x'], '÷': [':'], '−': ['-'], '²': ['2'], '³': ['3'], // Mathe ohne eigene Aufnahme
 };
+
+// Mathezeichen (Mathe-Paket) und Ziffern: auf Karos je ein Kästchen.
+const MATH = '×÷−^<>≤≥≠≈[]{}|²³°π√∞∑';
+const CELL_CHARS = new Set([...'0123456789', ...MATH]);
+// shortcut: feste Ziffernhöhe 1,7 x-Höhen statt deiner gemessenen, damit Ziffern in jedes Kästchen passen; upgrade: Höhe aus dem Profil messen
+const DIGIT_H = 1.7;
 
 const MISSING_W = 1; // Breite einer Fehlmarkierung in x-Höhen
 const SPACE_W = 1;   // Wortabstand, falls kein Leerzeichen aufgenommen wurde
@@ -233,6 +241,9 @@ export function layout(text, profile, options = {}, seed = 1) {
   const totalChars = Math.max(1, text.replace(/\s/g, '').length);
   let tired = 0, done = 0; // Müdigkeit an der aktuellen Stelle: 0 am Anfang, fatigue am Ende
   const unit = o.xHeight;
+  // Karo: Ziffern und Mathezeichen je ein Kästchen, mittig und nicht größer als das Kästchen (Kästchen 0 = aus)
+  const cell = o.cell || 0, numUnit = cell ? Math.min(unit, cell * 0.85 / DIGIT_H) : unit;
+  const snapCell = v => Math.ceil(v / cell - 1e-6) * cell; // nächste Kästchenlinie rechts von v (Karos ab Blattkante)
   const left = o.margin, right = o.pageW - o.margin, bottom = o.pageH - o.margin;
   const has = key => recordedCount(profile, key) > 0;
   // Aufgenommene Paare, längste zuerst (aus „sch“ wird nicht „s“ + „ch“).
@@ -265,7 +276,7 @@ export function layout(text, profile, options = {}, seed = 1) {
     return null;
   }
 
-  function glyph(key, r) {
+  function glyph(key, r, u = unit) {
     const strokes = pick(key, r);
     const b = bounds(strokes);
     const pad = PEN_SIZE / 2;
@@ -275,11 +286,17 @@ export function layout(text, profile, options = {}, seed = 1) {
     // Um die Buchstabenmitte drehen statt um den linken Fußpunkt, sonst hebt die rechte Seite von der Linie ab.
     const cx = (b.minX + b.maxX) / 2, cy = -0.5, cos = Math.cos(rot), sin = Math.sin(rot);
     return {
-      strokes, sc, minX: b.minX, maxX: b.maxX, gap, rot,
-      dx: (pad - b.minX + cx - (cx * cos - cy * sin)) * unit * sc,
-      w: (b.maxX - b.minX + 2 * pad) * unit * sc,
-      dy: (shift + (cy - (cx * sin + cy * cos)) * sc) * unit,
+      strokes, sc, u, minX: b.minX, maxX: b.maxX, gap, rot,
+      dx: (pad - b.minX + cx - (cx * cos - cy * sin)) * u * sc,
+      w: (b.maxX - b.minX + 2 * pad) * u * sc,
+      dy: (shift + (cy - (cx * sin + cy * cos)) * sc) * u,
     };
+  }
+
+  // Ziffer oder Mathezeichen im Kästchen: volle Kästchenbreite, Zeichen selbst mittig darin.
+  function cellGlyph(key, r) {
+    const g = glyph(key, r, numUnit);
+    return { ...g, num: true, ink: g.w, w: cell, gap: 0 };
   }
 
   function word(text, r) {
@@ -293,17 +310,19 @@ export function layout(text, profile, options = {}, seed = 1) {
           continue;
         }
       }
-      const keys = resolve(chars[i]);
-      if (keys) glyphs.push(...keys.map(k => glyph(k, r)));
+      const keys = resolve(chars[i]), num = cell > 0 && CELL_CHARS.has(chars[i]);
+      if (keys) glyphs.push(...keys.map(k => num ? cellGlyph(k, r) : glyph(k, r)));
       else {
         missing.add(chars[i]);
-        glyphs.push({ missing: chars[i], w: MISSING_W * unit, gap: o.spacing * unit });
+        glyphs.push(num ? { missing: chars[i], w: cell, gap: 0, num } : { missing: chars[i], w: MISSING_W * unit, gap: o.spacing * unit });
       }
       i++;
     }
-    // Abstand zum Vorgänger um die optische Lücke verkleinern
+    // Abstand zum Vorgänger um die optische Lücke verkleinern (Kästchen bleiben fest)
     for (let k = 1; k < glyphs.length; k++) {
-      if (!glyphs[k].missing && !glyphs[k - 1].missing) glyphs[k].gap -= kerning(glyphs[k - 1], glyphs[k]) * unit;
+      if (!glyphs[k].missing && !glyphs[k - 1].missing && !glyphs[k].num && !glyphs[k - 1].num) {
+        glyphs[k].gap -= kerning(glyphs[k - 1], glyphs[k]) * unit;
+      }
     }
     return glyphs;
   }
@@ -357,11 +376,13 @@ export function layout(text, profile, options = {}, seed = 1) {
     let from = x;
     glyphs.forEach((g, i) => {
       if (i) x += g.gap;
-      if (x > lineStart && x + g.w > right) { newLine(); from = x; } // Wort länger als eine Zeile
+      if (g.num) x = snapCell(x);
+      if (x > lineStart && x + g.w > right) { newLine(); if (g.num) x = snapCell(x); from = x; } // Wort länger als eine Zeile
       const y = yAt(x) + wordDy + (x - from) * Math.tan(tilt);
-      if (g.missing) page.items.push({ missing: g.missing, x, y, w: g.w, s: unit, rot: lineAngle });
+      if (g.missing) page.items.push({ missing: g.missing, x, y, w: g.w, s: g.num ? numUnit : unit, rot: lineAngle });
       else {
-        const item = { strokes: g.strokes, x: x + g.dx, y: y + g.dy, s: unit * g.sc, rot: g.rot + tilt + lineAngle };
+        const ox = g.num ? (cell - g.ink) / 2 : 0; // Ziffer mittig im Kästchen
+        const item = { strokes: g.strokes, x: x + ox + g.dx, y: y + g.dy, s: g.u * g.sc, rot: g.rot + tilt + lineAngle };
         if (wobble) item.ink = inkAt(x, flow);
         page.items.push(item);
         // Korrektur: Buchstabe nachgezogen – leicht versetzt ein zweites Mal geschrieben
@@ -404,7 +425,7 @@ export function layout(text, profile, options = {}, seed = 1) {
     const y0 = base - FIX.lift * unit;
     glyphs.forEach((g, i) => {
       if (i) xx += g.gap * k;
-      page.items.push({ strokes: g.strokes, x: xx + g.dx * k, y: y0 + g.dy * k, s: unit * g.sc * k, rot: g.rot + lineAngle, inserted: true });
+      page.items.push({ strokes: g.strokes, x: xx + g.dx * k, y: y0 + g.dy * k, s: g.u * g.sc * k, rot: g.rot + lineAngle, inserted: true });
       xx += g.w * k;
     });
     return true;

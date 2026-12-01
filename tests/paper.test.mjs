@@ -39,7 +39,7 @@ assert.ok(dark.fill === '#333333' && dark.color === '#58595b' && dark.dark);
 // Schrift steht auf jedem Papier genau auf einer Linie (Mitte des Balkens) bzw. Punktreihe
 const p = emptyProfile();
 variantsOf(p, 'a').forEach(v => v.push([[0.2, 0, 0.5, 0], [0.9, -1, 0.5, 10]]));
-for (const kind of ['liniert-breit', 'liniert-schmal', 'kariert', 'gepunktet']) {
+for (const kind of ['liniert-breit', 'liniert-schmal', 'kariert', 'kariert-4', 'kariert-5', 'kariert-6', 'gepunktet']) {
   const lines = paperLines(kind), shapes = paperShapes(kind, 'weiss', ...A4);
   const ys = shapes.dots.length ? shapes.dots.map(d => d[1]) : shapes.rects.filter(r => r[2] > r[3]).map(r => r[1] + r[3] / 2);
   const o = { ...DEFAULTS, ...lines, lineHeight: lines.lineSpacing, chaos: 0 };

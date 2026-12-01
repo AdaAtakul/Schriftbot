@@ -19,6 +19,7 @@ export const GROUPS = [
   { name: 'Satzzeichen', chars: ['.', ',', '!', '?', ':', ';', '-', '(', ')', '"', "'", '/', '+', '=', '%', '„', '“', '‚', '‘', ' '] },
   { name: 'Verbundene Paare', pairs: true, chars: ['ch', 'ck', 'sch', 'st', 'ei', 'ie', 'en', 'er', 'in', 'an', 'un', 'te', 'de', 'ge', 'be', 'll', 'tt', 'nn', 'ss', 'mm', 'it', 'li', 'au', 'eu', 'nd', 'ng'] },
   { name: 'Extra (optional)', optional: true, chars: ['–', '…', '&', '@', '€', '*', '#', '§'] },
+  { name: 'Mathe (optional)', optional: true, chars: ['×', '÷', '−', '^', '<', '>', '≤', '≥', '≠', '≈', '[', ']', '{', '}', '|', '²', '³', '°', 'π', '√', '∞', '∑'] },
 ];
 
 export const label = ch => (ch === ' ' ? 'Leerzeichen' : ch);
