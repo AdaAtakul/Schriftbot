@@ -725,12 +725,20 @@ details.fine { border: 0.5px solid var(--border-strong); }
 /* Ausfüllen: Erklärung mit Grafik und drei Schritten */
 .fill-intro { max-width: 560px; border: 0; background: transparent; padding: 24px 20px; }
 .fill-intro h2 { font-size: 1.412rem; text-wrap: balance; }
-.fill-demo { width: min(100%, 300px); height: auto; overflow: visible; }
-.fd-sheet { fill: #fff; stroke: var(--border-strong); stroke-width: 0.6; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.12)); }
-.fd-q { fill: #d9dbe2; }
-.fd-line { stroke: #c8ccd6; stroke-width: 0.8; fill: none; }
-.fd-typed { font: 600 11px -apple-system, "Segoe UI", sans-serif; fill: #1d5ff2; }
-.fd-ink { fill: none; stroke: #1f3f9e; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 260; stroke-dashoffset: 260; }
+.fill-demo { position: relative; width: min(100%, 300px); margin: 0 auto 8px; padding: 22px 22px 4px; box-sizing: border-box; overflow: hidden;
+  background: #fff; color: #1d1d1f; text-align: left; border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.12); }
+.fd-q { margin: 0 0 2px; font-size: 0.882rem; font-weight: 600; }
+.fd-field { position: relative; height: 34px; margin-bottom: 18px; border-bottom: 1.5px solid #c8ccd6; }
+.fd-ans { position: absolute; left: 2px; right: 0; bottom: 0; width: calc(100% - 2px); height: 100%; opacity: 0; animation: fd-ans 7s var(--ease-out) infinite; }
+.fd-ans2 { animation-delay: .15s; }
+/* Scan wie beim echten Ausfüllen: seitenhohe Ebene wandert per transform (flüssig), Strich sitzt oben darin */
+.fd-scan { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: color-mix(in srgb, var(--accent) 5%, transparent); animation: fd-scan 7s linear infinite; }
+.fd-bar { position: absolute; inset: 0; will-change: transform; animation: fd-bar 7s ease-in-out infinite; }
+.fd-bar::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; border-radius: 3px;
+  background: var(--accent); box-shadow: 0 0 14px 5px color-mix(in srgb, var(--accent) 35%, transparent); }
+@keyframes fd-scan { 0%, 13% { opacity: 0; } 15%, 36% { opacity: 1; } 39%, 100% { opacity: 0; } }
+@keyframes fd-bar { 0%, 14% { transform: translateY(2%); } 25% { transform: translateY(96%); } 36%, 100% { transform: translateY(2%); } }
+@keyframes fd-ans { 0%, 38% { opacity: 0; transform: translateY(3px); } 46%, 88% { opacity: 1; transform: none; } 96%, 100% { opacity: 0; transform: none; } }
 .fill-steps { list-style: none; counter-reset: s; display: grid; gap: 12px; margin: 4px 0 22px; padding: 0; text-align: left; }
 .fill-steps li { counter-increment: s; position: relative; display: grid; gap: 2px; padding: 12px 14px 12px 52px; border-radius: 14px; background: var(--surface); }
 .fill-steps li::before { content: counter(s); position: absolute; left: 14px; top: 12px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 0.882rem; }
@@ -776,8 +784,6 @@ details.fine { border: 0.5px solid var(--border-strong); }
 @keyframes sheet-up { from { transform: translateY(100%); } }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 @keyframes nib-bob { 0%, 100% { transform: translate(0, 0) rotate(0); } 50% { transform: translate(1px, -2px) rotate(-4deg); } }
-@keyframes typed-cycle { 0%, 18% { opacity: 1; } 28%, 88% { opacity: 0; } 100% { opacity: 1; } }
-@keyframes ink-cycle { 0%, 24% { stroke-dashoffset: 260; opacity: 1; } 62%, 88% { stroke-dashoffset: 0; opacity: 1; } 96% { opacity: 0; stroke-dashoffset: 0; } 100% { stroke-dashoffset: 260; opacity: 0; } }
 
 .view.view-enter { animation: view-in .42s var(--ease-spring) both; }
 .page { animation: rise-in .5s var(--ease-spring) both; }
@@ -793,16 +799,13 @@ details.fine { border: 0.5px solid var(--border-strong); }
 /* Die Feder wippt kurz zur Begrüßung und hält dann still (keine Dauerbewegung) */
 .brand-icon { animation: nib-bob 1.6s ease-in-out 1s 2; transform-origin: 30% 70%; }
 .write-empty-card .empty-icon { animation: nib-bob 2.4s ease-in-out 3; }
-.fd-typed { animation: typed-cycle 6s var(--ease-out) infinite; }
-.fd-ink { animation: ink-cycle 6s var(--ease-out) infinite; }
-.fd-typed2, .fd-ink2 { animation-delay: .6s; }
 .pop { animation: pop-in .4s var(--ease-pop); }
 details[open] > :not(summary) { animation: rise-in .3s var(--ease-spring) both; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
-  .fd-ink { stroke-dashoffset: 0; }
-  .fd-typed { opacity: 0; }
+  .fd-ans { animation: none; opacity: 1; }
+  .fd-scan { display: none; }
   button:active { transform: none; }
 }
 

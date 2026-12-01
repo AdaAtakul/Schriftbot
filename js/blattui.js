@@ -538,5 +538,22 @@ export function initBlatt(profile) {
     return { page: f.page + 1, box_2d: [n(f.y / pg.h), n(f.x / pg.w), n((f.y + f.h) / pg.h), n((f.x + f.w) / pg.w)], text: f.text || '' };
   }
   const ai = { hasSheet: () => !!sheet, sheetName: () => sheet?.name || '', pageImages, answerLines, addAiFields, selectedBox, setBusy, scan, onCancel: fn => { cancel = fn; }, status: t => { statusEl.textContent = t; } };
-  return { render: () => { cache.clear(); renderAll(); syncEditor(); }, insertIntoField, selectedField, ai };
+  // Vorführung auf dem leeren Blatt: die Antworten in der gewählten Handschrift (Animation per CSS)
+  function drawDemo() {
+    if (sheet) return;
+    const s = current(), o = options(s), color = inkColor(s), dpr = window.devicePixelRatio || 1;
+    for (const c of document.querySelectorAll('.fd-ans')) {
+      if (!c.clientWidth) continue; // Tab nicht sichtbar
+      c.width = Math.round(c.clientWidth * dpr);
+      c.height = Math.round(c.clientHeight * dpr);
+      const W = 60, k = c.width / W; // Feld 60 mm breit, Höhe passend zum Canvas
+      const { items } = layoutField({ x: 0, y: 0, w: W, h: c.height / k, text: c.dataset.text, auto: true }, profile, o, 3);
+      const ctx = c.getContext('2d');
+      ctx.setTransform(k, 0, 0, k, 0, 0);
+      drawPage(ctx, { items }, color, o.penSize, o.pen);
+    }
+  }
+  new ResizeObserver(drawDemo).observe($('sheet-empty'));
+
+  return { render: () => { cache.clear(); renderAll(); syncEditor(); drawDemo(); }, insertIntoField, selectedField, ai };
 }
