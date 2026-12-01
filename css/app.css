@@ -1287,5 +1287,11 @@ select:not([multiple]) { background-image: var(--chev) !important; background-re
 .snap-griff.tr { left: 100%; top: 0; }
 .snap-griff.bl { left: 0; top: 100%; }
 .snap-griff.br { left: 100%; top: 100%; }
-.snap-field { display: grid; gap: 6px; font-size: 0.882rem; color: var(--muted); }
-#snap-pop-paper .pop-row input[type="color"] { width: 44px; height: 32px; padding: 2px; border: 1px solid var(--border); border-radius: 8px; background: transparent; }
+/* Gemeinsame Leiste im Foto-Reiter: Hintergrund und Linienfarbe dazu; Zusehen und Papierfarbe passen nicht zum Foto */
+.lookbar-wrap .snap-only { display: none; }
+.view-schnappschuss .lookbar-wrap .lb-btn.snap-only { display: inline-flex; }
+.view-schnappschuss .lookbar-wrap .pop-row.snap-only { display: flex; }
+.view-schnappschuss .lookbar-wrap .snap-hide, .view-schnappschuss #play { display: none; }
+.lb-thumb { width: 22px; height: 28px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border); }
+#snap-linienfarbe { width: 44px; height: 32px; padding: 2px; border: 1px solid var(--border); border-radius: 8px; background: transparent; }
+#pop-bg .snap-fotos { grid-template-columns: repeat(4, minmax(0, 1fr)); }

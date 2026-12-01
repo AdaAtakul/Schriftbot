@@ -1,5 +1,5 @@
 // Bei jeder Änderung an den Dateien VERSION hochzählen, sonst sieht das iPad die alte Version.
-const VERSION = 'v63';
+const VERSION = 'v64';
 const CACHE = 'handschrift-' + VERSION;
 const FILES = [
   './',

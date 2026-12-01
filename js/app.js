@@ -57,7 +57,7 @@ function showView(name) {
   currentView = name;
   // Die Leiste mit Schrift, Stil und „Mehr anpassen“ gibt es nur einmal; sie wandert in den Bereich, der gerade sichtbar ist
   const bar = document.querySelector('.lookbar-wrap'), stage = document.querySelector(`#view-${name} .stage`);
-  if (bar && stage && (name === 'schreiben' || name === 'blatt')) stage.prepend(bar);
+  if (bar && stage && (name === 'schreiben' || name === 'blatt' || name === 'schnappschuss')) stage.prepend(bar);
   // „Exportieren“ in der Kopfzeile gehört zum Schreiben (Ausfüllen hat eigene Export-Knöpfe)
   document.getElementById('export-open').hidden = name !== 'schreiben';
   moveIndicator();
@@ -131,13 +131,14 @@ initProfil(own);
 try { localStorage.removeItem('ki'); } catch {}
 const blatt = initBlatt(profile);
 initKiBlatt({ ai: blatt.ai, insertIntoField: t => blatt.insertIntoField(t) });
-initSchnappschuss();
+const foto = initSchnappschuss(profile, schreiben);
 // Schrift zum Schreiben wechseln (sofort, ohne Neuladen); das Aussehen bleibt
 async function chooseFont(id) {
   setActiveProfile(id);
   await loadFont(id);
   schreiben.sync();
   blatt.render();
+  foto.render();
   wahl.render();
 }
 // Andere eigene Handschrift aufnehmen: neu laden und direkt in „Eigene Schrift“ starten (Aufnahme-Stand gehört zur Handschrift)
