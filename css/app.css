@@ -1149,14 +1149,6 @@ select:not([multiple]) { background-image: var(--chev) !important; background-re
 .text-zoom { display: flex; align-items: center; gap: 2px; }
 .text-zoom-val { min-width: 3.6em; text-align: center; font-size: 0.882rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 
-/* „NEU!“-Kapsel am Tab „PDF ausfüllen“ (wie die Beta-Kapsel, in Blau) */
-/* Sitzt leicht angewinkelt über dem Tabnamen, am rechten Ende des Wortes */
-.cap-new { position: absolute; top: 1px; right: 8px; margin: 0; z-index: 2; pointer-events: none; transform: rotate(-8deg);
-  padding: 1px 7px; border-radius: 999px; font-size: 0.647rem; font-weight: 700; line-height: 1.5;
-  background: color-mix(in srgb, #2f7fd8 16%, transparent); color: #1f62b3; white-space: nowrap; }
-:root[data-theme="dark"] .cap-new { color: #8cbdf2; background: color-mix(in srgb, #2f7fd8 28%, transparent); }
-@media (max-width: 700px) { .cap-new { top: 2px; right: 6%; padding: 0 5px; font-size: 0.588rem; } }
-
 /* KI-Hilfe beim Ausfüllen (Beta) */
 .beta { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 0.647rem; font-weight: 600; line-height: 1.5; vertical-align: 1px;
   background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
