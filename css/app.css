@@ -1266,3 +1266,26 @@ select:not([multiple]) { background-image: var(--chev) !important; background-re
 .ssc-track span { display: block; height: 100%; width: 0; border-radius: 999px; background: var(--accent); transition: width .3s linear; }
 .ssc-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ssc-note { font-size: 0.765rem; color: var(--muted); }
+
+/* Schnappschuss: eigener Reiter mit dem Aufbau von „Schreiben“ */
+.view-schnappschuss:not([hidden]) { display: flex; min-height: 0; padding: 0; }
+.view-schnappschuss .editor { width: 360px; min-width: 280px; max-width: 34%; flex-shrink: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 20px; background: var(--panel); border-right: 1px solid var(--border); }
+.view-schnappschuss .editor .status { margin: 0; font-size: 0.824rem; color: var(--muted); }
+.view-schnappschuss .stage { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--desk); }
+.snap-buehne { flex: 1; min-height: 0; overflow: auto; display: flex; justify-content: center; align-items: flex-start; padding: 92px 32px 24px; }
+#snap-text { flex: 0 0 auto; min-height: 180px; padding: 14px 16px; border-radius: 14px; border-color: var(--border-strong); line-height: 1.6; box-shadow: none; }
+#snap-text:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.snap-fotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.snap-thumb { padding: 0; border: 2px solid transparent; border-radius: 10px; overflow: hidden; background: none; cursor: pointer; }
+.snap-thumb[aria-pressed="true"] { border-color: var(--accent); }
+.snap-thumb img { display: block; width: 100%; height: auto; }
+.snap-bildbox { position: relative; width: min(100%, 560px); overflow: hidden; border-radius: 6px; box-shadow: var(--shadow-2); }
+#snap-vorschau { display: block; width: 100%; height: auto; }
+.snap-rahmen { position: absolute; border: 2px solid var(--accent); box-sizing: border-box; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45); pointer-events: auto; cursor: move; touch-action: none; }
+.snap-griff { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; border: 2px solid #fff; background: var(--accent); pointer-events: auto; touch-action: none; cursor: grab; }
+.snap-griff.tl { left: 0; top: 0; }
+.snap-griff.tr { left: 100%; top: 0; }
+.snap-griff.bl { left: 0; top: 100%; }
+.snap-griff.br { left: 100%; top: 100%; }
+.snap-field { display: grid; gap: 6px; font-size: 0.882rem; color: var(--muted); }
+#snap-pop-paper .pop-row input[type="color"] { width: 44px; height: 32px; padding: 2px; border: 1px solid var(--border); border-radius: 8px; background: transparent; }

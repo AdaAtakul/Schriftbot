@@ -15,6 +15,7 @@ import { cleanPasted } from './einfuegen.js';
 import { setupDemo, isDemo, renameDemo } from './demo.js';
 import { refreshBuiltins } from './schriften.js';
 import { showTutorial } from './tutorial.js';
+import { initSchnappschuss } from './schnappschuss.js';
 
 // Navigation zwischen den Bereichen. Die App startet immer in „Schreiben“.
 const tabs = document.querySelectorAll('.tabs [data-view]');
@@ -130,6 +131,7 @@ initProfil(own);
 try { localStorage.removeItem('ki'); } catch {}
 const blatt = initBlatt(profile);
 initKiBlatt({ ai: blatt.ai, insertIntoField: t => blatt.insertIntoField(t) });
+initSchnappschuss();
 // Schrift zum Schreiben wechseln (sofort, ohne Neuladen); das Aussehen bleibt
 async function chooseFont(id) {
   setActiveProfile(id);

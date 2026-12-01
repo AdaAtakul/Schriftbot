@@ -132,6 +132,7 @@
       <button role="tab" id="tab-schreiben" data-view="schreiben" aria-controls="view-schreiben" aria-selected="true"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg><span>Schreiben</span></button>
       <button role="tab" id="tab-aufnahme" data-view="aufnahme" aria-controls="view-aufnahme" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-nib"/></svg><span>Eigene Schrift</span></button>
       <button role="tab" id="tab-blatt" data-view="blatt" aria-controls="view-blatt" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-sheet"/></svg><span class="tab-long tab-neu-wrap">PDF ausfüllen</span><span class="tab-short">Ausfüllen</span></button>
+      <button role="tab" id="tab-schnappschuss" data-view="schnappschuss" aria-controls="view-schnappschuss" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span class="tab-long">Foto-Handschrift</span><span class="tab-short">Foto</span></button>
     </nav>
     <div class="topbar-end">
       <div class="menu-wrap">
@@ -535,6 +536,68 @@
         </form>
       </dialog>
 </section>
+    <section id="view-schnappschuss" class="view view-schnappschuss" role="tabpanel" aria-labelledby="tab-schnappschuss" hidden>
+      <div class="panel editor">
+        <div class="editor-head">
+          <label for="snap-text">Dein Text</label>
+        </div>
+        <p class="editor-lead">Tippe deinen Text – er erscheint als Handyfoto auf einem Blatt, auf Wunsch liniert oder kariert.</p>
+        <textarea id="snap-text" placeholder="Schreib hier deinen Text …" spellcheck="true" lang="de"></textarea>
+        <p class="tpl-label" id="snap-bg-label">Hintergrund</p>
+        <div id="snap-fotos" class="snap-fotos" role="group" aria-labelledby="snap-bg-label"></div>
+        <p id="snap-hinweis" class="status" role="status"></p>
+      </div>
+      <div class="stage">
+        <div class="lookbar-wrap">
+          <div class="lookbar" role="toolbar" aria-label="Aussehen">
+            <button type="button" id="snap-font-btn" class="lb-btn lb-font" data-snap-pop="snap-pop-font" aria-expanded="false" aria-controls="snap-pop-font"><span class="lb-font-label">Schrift</span><strong id="snap-font-name"></strong><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button>
+            <span class="lb-sep" aria-hidden="true"></span>
+            <button type="button" class="lb-btn" data-snap-pop="snap-pop-paper" aria-expanded="false" aria-controls="snap-pop-paper">Papier<svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button>
+            <button type="button" class="lb-btn lb-more" data-snap-pop="snap-pop-more" aria-expanded="false" aria-controls="snap-pop-more"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg><span>Mehr<span class="lb-more-long"> anpassen</span></span></button>
+          </div>
+
+          <div id="snap-pop-font" class="pop" role="dialog" aria-label="Schrift wählen" hidden>
+            <label class="snap-field">Handschrift <select id="snap-schrift"></select></label>
+          </div>
+          <div id="snap-pop-paper" class="pop" role="dialog" aria-label="Papier" hidden>
+            <div class="seg" role="radiogroup" aria-label="Papier">
+              <button type="button" role="radio" data-papier="blanko" aria-checked="false">Blanko</button>
+              <button type="button" role="radio" data-papier="liniert" aria-checked="true">Liniert</button>
+              <button type="button" role="radio" data-papier="kariert" aria-checked="false">Kariert</button>
+            </div>
+            <div class="pop-row"><span>Linienfarbe</span><input type="color" id="snap-linienfarbe" value="#8ca5d7" aria-label="Linienfarbe"></div>
+          </div>
+          <div id="snap-pop-more" class="pop pop-wide" role="dialog" aria-label="Mehr anpassen" hidden>
+            <h3 class="more-h">Tinte</h3>
+            <div class="seg" role="radiogroup" aria-label="Tinte">
+              <button type="button" role="radio" data-tinte="blau" aria-checked="true">Blau</button>
+              <button type="button" role="radio" data-tinte="schwarz" aria-checked="false">Schwarz</button>
+            </div>
+            <div class="row more-actions">
+              <button type="button" id="snap-neu" title="Jede Version sieht etwas anders aus"><svg class="icon" aria-hidden="true"><use href="#i-shuffle"/></svg>Neu mischen</button>
+              <button type="button" id="snap-ganz" title="Zuschnitt zurücksetzen"><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg>Ganzes Bild</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="snap-buehne">
+          <div id="snap-bildbox" class="snap-bildbox">
+            <canvas id="snap-vorschau" aria-label="Vorschau des Fotos"></canvas>
+            <div id="snap-rahmen" class="snap-rahmen">
+              <span class="snap-griff tl" data-ecke="tl"></span>
+              <span class="snap-griff tr" data-ecke="tr"></span>
+              <span class="snap-griff bl" data-ecke="bl"></span>
+              <span class="snap-griff br" data-ecke="br"></span>
+            </div>
+          </div>
+        </div>
+        <div class="pagebar" role="toolbar" aria-label="Zuschnitt und Speichern">
+          <span class="page-info">Rahmen verschieben oder Ecken ziehen</span>
+          <span class="lb-sep" aria-hidden="true"></span>
+          <button id="snap-laden" class="primary pill" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span>Als JPG speichern</span></button>
+        </div>
+      </div>
+    </section>
   </main>
 
   <script src="vendor/jspdf.umd.min.js" defer></script>
