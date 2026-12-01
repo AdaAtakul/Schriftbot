@@ -54,6 +54,9 @@ function showView(name) {
     }
   }
   currentView = name;
+  // Die Leiste mit Schrift, Stil und „Mehr anpassen“ gibt es nur einmal; sie wandert in den Bereich, der gerade sichtbar ist
+  const bar = document.querySelector('.lookbar-wrap'), stage = document.querySelector(`#view-${name} .stage`);
+  if (bar && stage && (name === 'schreiben' || name === 'blatt')) stage.prepend(bar);
   // „Exportieren“ in der Kopfzeile gehört zum Schreiben (Ausfüllen hat eigene Export-Knöpfe)
   document.getElementById('export-open').hidden = name !== 'schreiben';
   moveIndicator();

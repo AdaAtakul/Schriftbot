@@ -185,7 +185,7 @@ Deine Handschriften liegen nur im Speicher von Safari auf diesem iPad. Wird die 
 ## 5. Updates einspielen
 
 1. Geänderte Dateien in GitHub hochladen (gleiche Stelle, überschreiben).
-2. In `sw.js` die Zeile `const VERSION = 'v59';` hochzählen (z. B. auf `'v60'`). **Ohne diesen Schritt sieht das iPad die alten Dateien.**
+2. In `sw.js` die Zeile `const VERSION = 'v60';` hochzählen (z. B. auf `'v61'`). **Ohne diesen Schritt sieht das iPad die alten Dateien.**
 3. App auf dem iPad öffnen. Nach ein paar Sekunden erscheint „Eine neue Version ist bereit“ → **Neu laden**.
 
 ## 6. Probleme lösen
@@ -237,6 +237,7 @@ js/vorschau.js          Schriftprobe „Hallo“ für die Galerie (vorschau-date
 js/storage.js           IndexedDB und Einstellungen
 js/scan.js              Scan-Import: Zeilen und Buchstaben finden, verdünnen, als Striche
 js/buchstaben.js        Buchstaben-Erkennung (kleines CNN, ohne Bibliothek); Modell in model/buchstaben.*
+js/kidauer.js           Dauer von „Alles ausfüllen“ schätzen (Leiste, Restzeit, lernt aus eigenen Läufen)
 js/scanui.js            Modus „Aus Scan“: Prüfansicht, Ampel, Übernehmen
 js/scanworker.js        Erkennung einer Seite im Hintergrund (Web Worker)
 tools/buchstaben-training.py  Modell neu trainieren (EMNIST, UJIpenchars2, HWCD, mitgelieferte Schriften; Daten nicht im Repo, Quellen im Skriptkopf)

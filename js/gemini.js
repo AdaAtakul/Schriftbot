@@ -63,7 +63,7 @@ export const partsBytes = parts => parts.reduce((n, p) => n + (p.inline_data ? p
 
 // Anfrage stellen; json: Antwort als JSON lesen. Gibt Text oder das gelesene JSON zurück.
 // schema: festes Antwortformat (Gemini responseSchema); signal: zum Abbrechen
-export async function generate({ system, parts, json = false, schema = null, temperature = 0.4, signal }) {
+export async function generate({ system, parts, json = false, schema = null, temperature = 0.4, signal, onRetry }) {
   const key = store.get(KEY);
   if (!key) throw new Error('Noch kein Schlüssel eingetragen.');
   if (partsBytes(parts) > MAX_BYTES) throw new Error('Die Dateien sind zusammen zu groß (über 15 MB). Nimm weniger Material mit.');
@@ -88,8 +88,9 @@ export async function generate({ system, parts, json = false, schema = null, tem
     } catch (err) {
       const busy = err.status >= 500;
       if (!busy && err.status !== 429 && err.status !== 404) throw err;
-      if (busy && attempt < 2) { await pause(RETRY_MS[attempt]); continue; }
+      if (busy && attempt < 2) { onRetry?.({ kind: 'busy', attempt: attempt + 1 }); await pause(RETRY_MS[attempt]); continue; }
       if (switched) throw err;
+      onRetry?.({ kind: 'switch' });
       model = err.status === 404 ? await chooseModel(key) : PREFER.find(n => n !== model) || model;
       store.set(MODEL, model);
       switched = true;

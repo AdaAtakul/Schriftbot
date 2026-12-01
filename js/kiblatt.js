@@ -4,6 +4,7 @@
 import { hasKey, saveKey as saveGeminiKey, forgetKey, generate, textPart, filePart, partsBytes, MAX_BYTES } from './gemini.js';
 import { loadKey, saveKey } from './storage.js';
 import { cleanAnswerText } from './blatt.js';
+import { estimate, remember, progressAt, etaText } from './kidauer.js';
 import { ask, info, askLongText, choose } from './dialog.js';
 
 const STORE = 'ki-material';
@@ -162,19 +163,37 @@ export function initKiBlatt({ ai, insertIntoField }) {
   // Während der Anfrage: Scanner über dem Blatt mit Schritt und „Abbrechen“
   let ctrl = null;
   ai.onCancel(() => ctrl?.abort());
+  // work(signal, step, track, retry): step(Text) = neuer Schritt, track(estimate(...)) startet Leiste und Restzeit,
+  // retry = onRetry für generate (Hinweis bei Überlastung)
   async function run(label, work) {
     if (!hasKey()) return openSetup();
     if (!ai.hasSheet()) return info('Öffne zuerst ein PDF oder Foto.');
     ctrl = new AbortController();
     ai.setBusy(true);
-    ai.scan(label);
+    let cur = label, eta = null, note = '', timer = 0, t0 = Date.now(), ok = false;
+    const paint = () => {
+      if (!eta) return ai.scan(cur);
+      const t = (Date.now() - t0) / 1000;
+      ai.scan(cur, { p: progressAt(t, eta.est), eta: etaText(t, eta.est), note: note || `Schätzung: ${eta.lo} bis ${eta.hi} s${eta.learned >= 3 ? '' : ' (grob)'}` });
+    };
+    const step = s => { cur = s; paint(); ai.status(s); };
+    const track = e => { eta = e; t0 = Date.now(); clearInterval(timer); timer = setInterval(paint, 250); paint(); };
+    const retry = r => { note = r.kind === 'busy' ? `Gemini ist ausgelastet, neuer Versuch (${r.attempt} von 2) …` : 'Gemini ist ausgelastet, wechselt das Modell …'; paint(); };
+    paint();
     ai.status(label);
     try {
-      ai.status(await work(ctrl.signal, step => { ai.scan(step); ai.status(step); }));
+      ai.status(await work(ctrl.signal, step, track, retry));
+      ok = true;
     } catch (err) {
       ai.status(err.aborted ? 'Abgebrochen.' : '');
       if (!err.aborted) info(err.message);
     } finally {
+      clearInterval(timer);
+      if (ok && eta) { // Lauf merken, Leiste kurz voll zeigen
+        remember(eta.base, (Date.now() - t0) / 1000);
+        ai.scan(cur, { p: 1, eta: 'fertig', note: '' });
+        await new Promise(r => setTimeout(r, 350));
+      }
       ctrl = null;
       ai.scan(null);
       ai.setBusy(false);
@@ -184,14 +203,17 @@ export function initKiBlatt({ ai, insertIntoField }) {
     const imgs = await ai.pageImages(marks);
     return imgs.flatMap((data, i) => (onlyPage && onlyPage !== i + 1 ? [] : [textPart(`Arbeitsblatt „${ai.sheetName()}“, Seite ${i + 1}:`), filePart('image/jpeg', data)]));
   }
-  $('ki-fill').addEventListener('click', () => run('Blatt wird vorbereitet …', async (signal, step) => {
+  $('ki-fill').addEventListener('click', () => run('Blatt wird vorbereitet …', async (signal, step, track, onRetry) => {
     const marks = ai.answerLines(); // Antwortlinien findet DeineSchrift selbst; Gemini beantwortet sie nur noch
-    const parts = [...await sheetParts(undefined, marks), ...materialParts()];
+    const sheet = await sheetParts(undefined, marks);
+    const parts = [...sheet, ...materialParts()];
     if (partsBytes(parts) > MAX_BYTES) throw new Error('Blatt und Material sind zusammen zu groß (über 15 MB). Nimm weniger Material mit.');
     step(marks.length ? `Gemini beantwortet ${marks.length} Lücken …` : 'Gemini liest das Blatt …');
+    // Ohne Linien weiß man die Zahl der Lücken nicht: ein Blatt dann wie 15 Lücken schätzen
+    track(estimate(marks.length || 15, sheet.length / 2, material.filter(m => m.on).length));
     const answer = marks.length
-      ? await generate({ system: FILL_MARKS, parts, schema: SCHEMA_MARKS, temperature: 0.3, signal })
-      : await generate({ system: FILL, parts, schema: SCHEMA, temperature: 0.3, signal });
+      ? await generate({ system: FILL_MARKS, parts, schema: SCHEMA_MARKS, temperature: 0.3, signal, onRetry })
+      : await generate({ system: FILL, parts, schema: SCHEMA, temperature: 0.3, signal, onRetry });
     const { filled, empty } = ai.addAiFields(answer, marks.length ? marks : undefined);
     if (!filled && !empty) {
       console.warn('Gemini-Antwort ohne verwertbare Felder:', answer); // zur Fehlersuche

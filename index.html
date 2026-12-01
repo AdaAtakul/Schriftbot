@@ -485,7 +485,11 @@
         <div id="sheet-pages" class="pages sheet-pages" hidden></div>
         <div id="sheet-scan" class="sheet-scan" hidden>
           <div class="sheet-scan-line" aria-hidden="true"></div>
-          <div class="sheet-scan-pill" role="status" aria-live="polite"><span class="sheet-scan-dot" aria-hidden="true"></span><span id="sheet-scan-text"></span><button type="button" id="sheet-scan-cancel" class="link-btn">Abbrechen</button></div>
+          <div class="sheet-scan-pill sheet-scan-card" role="status" aria-live="polite">
+            <div class="ssc-top"><span class="sheet-scan-dot" aria-hidden="true"></span><span id="sheet-scan-text"></span><span id="sheet-scan-eta" class="ssc-eta"></span></div>
+            <div id="sheet-scan-track" class="ssc-track" role="progressbar" aria-label="Fortschritt, geschätzt" aria-valuemin="0" aria-valuemax="100" hidden><span id="sheet-scan-fill"></span></div>
+            <div class="ssc-bottom"><span id="sheet-scan-note" class="ssc-note"></span><button type="button" id="sheet-scan-cancel" class="link-btn">Abbrechen</button></div>
+          </div>
         </div>
         <div id="field-bar" class="field-bar" role="toolbar" aria-label="Feld bearbeiten" hidden>
           <button type="button" id="fb-ki" class="fb-ai"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg>KI-Antwort</button>

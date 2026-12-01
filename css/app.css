@@ -1150,10 +1150,12 @@ select:not([multiple]) { background-image: var(--chev) !important; background-re
 .text-zoom-val { min-width: 3.6em; text-align: center; font-size: 0.882rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* „NEU!“-Kapsel am Tab „PDF ausfüllen“ (wie die Beta-Kapsel, in Blau) */
-.cap-new { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 0.647rem; font-weight: 700; line-height: 1.5;
-  background: color-mix(in srgb, #2f7fd8 16%, transparent); color: #1f62b3; vertical-align: 1px; white-space: nowrap; }
+/* Sitzt leicht angewinkelt über dem Tabnamen, am rechten Ende des Wortes */
+.cap-new { position: absolute; top: 1px; right: 8px; margin: 0; z-index: 2; pointer-events: none; transform: rotate(-8deg);
+  padding: 1px 7px; border-radius: 999px; font-size: 0.647rem; font-weight: 700; line-height: 1.5;
+  background: color-mix(in srgb, #2f7fd8 16%, transparent); color: #1f62b3; white-space: nowrap; }
 :root[data-theme="dark"] .cap-new { color: #8cbdf2; background: color-mix(in srgb, #2f7fd8 28%, transparent); }
-@media (max-width: 700px) { .tabs button { position: relative; } .cap-new { position: absolute; top: 2px; right: 6%; margin: 0; padding: 0 5px; font-size: 0.588rem; } }
+@media (max-width: 700px) { .cap-new { top: 2px; right: 6%; padding: 0 5px; font-size: 0.588rem; } }
 
 /* KI-Hilfe beim Ausfüllen (Beta) */
 .beta { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 0.647rem; font-weight: 600; line-height: 1.5; vertical-align: 1px;
@@ -1254,3 +1256,21 @@ select:not([multiple]) { background-image: var(--chev) !important; background-re
 .scan-missing { margin-top: 18px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); }
 .scan-missing[hidden] { display: none; }
 .scan-missing-list { margin: 6px 0 10px; font-size: 1.1rem; letter-spacing: .12em; word-break: break-all; }
+
+/* Die Leiste (Schrift, Stil, Mehr anpassen) ist im Blatt dieselbe wie in „Schreiben“. Papier und „Zuschauen“ gibt es dort nicht:
+   das PDF ist das Papier, und „Neu würfeln“ hat das Blatt selbst. */
+.view-blatt .lookbar [data-pop="pop-paper"], .view-blatt #play, .view-blatt #reroll { display: none; }
+.view-blatt .pages { padding-top: 84px; } /* Platz für die schwebende Leiste */
+@media (max-width: 700px) { .view-blatt .pages { padding-top: 16px; } }
+@media (min-width: 701px) { .view-blatt .fill-intro { padding-top: 92px; } }
+
+/* Fortschritt beim Ausfüllen: Karte mit Leiste und Zeitschätzung statt nur der Pille */
+.sheet-scan-card { flex-direction: column; align-items: stretch; gap: 8px; width: min(380px, calc(100% - 24px)); padding: 12px 16px; border-radius: 16px; }
+.ssc-top { display: flex; align-items: center; gap: 10px; }
+.ssc-top #sheet-scan-text { flex: 1; min-width: 0; }
+.ssc-eta { flex: none; font-size: 0.824rem; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ssc-track { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.ssc-track[hidden] { display: none; }
+.ssc-track span { display: block; height: 100%; width: 0; border-radius: 999px; background: var(--accent); transition: width .3s linear; }
+.ssc-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ssc-note { font-size: 0.765rem; color: var(--muted); }

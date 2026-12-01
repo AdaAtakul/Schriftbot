@@ -147,6 +147,7 @@ export function setSetting(key, value) {
   const k = targetKey(key), s = read(k);
   s[key] = value;
   write(k, s);
+  globalThis.window?.dispatchEvent(new CustomEvent('setting-changed', { detail: key })); // z. B. damit das Blatt neu zeichnet
 }
 // Werte einer bestimmten Handschrift vorbelegen (z. B. Kästchengröße beim Import); 'p1' = auch das gemeinsame Aussehen
 export function seedSettings(id, values) {

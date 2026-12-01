@@ -524,9 +524,18 @@ export function initBlatt(profile) {
   }
   // Scanner über dem Blatt, solange die KI arbeitet (label: Schritt; null: aus)
   const scanEl = $('sheet-scan');
-  function scan(label) {
+  // prog (optional): { p: 0..1, eta: Text, note: Text } für Leiste, Restzeit und Hinweis
+  function scan(label, prog) {
     scanEl.hidden = !label;
     if (label) $('sheet-scan-text').textContent = label;
+    $('sheet-scan-track').hidden = !prog;
+    $('sheet-scan-eta').textContent = prog?.eta || '';
+    $('sheet-scan-note').textContent = prog?.note || '';
+    if (prog) {
+      const pct = Math.round(Math.min(1, Math.max(0, prog.p)) * 100);
+      $('sheet-scan-fill').style.width = pct + '%';
+      $('sheet-scan-track').setAttribute('aria-valuenow', pct);
+    }
   }
   let cancel = () => {};
   $('sheet-scan-cancel').addEventListener('click', () => cancel());
@@ -554,6 +563,8 @@ export function initBlatt(profile) {
     }
   }
   new ResizeObserver(drawDemo).observe($('sheet-empty'));
+  // Einstellungen der Leiste (Stil, Tinte, Stift, Größe …) wirken sofort auf die Felder; das Layout kommt aus dem Zwischenspeicher, wenn sich nichts ändert
+  window.addEventListener('setting-changed', () => { renderAll(); drawDemo(); });
 
   return { render: () => { cache.clear(); renderAll(); syncEditor(); drawDemo(); }, insertIntoField, selectedField, ai };
 }
