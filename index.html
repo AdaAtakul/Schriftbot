@@ -314,7 +314,10 @@
           <button id="text-delete" class="ghost small" title="Ganzen Text löschen"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Leeren</button>
         </div>
         <p class="editor-lead">Tippe hier – <span class="lead-wide">rechts</span><span class="lead-narrow">unten</span> erscheint dein Text sofort in echter Handschrift.</p>
-        <textarea id="text-input" placeholder="Schreib hier deinen Text …" spellcheck="true" lang="de"></textarea>
+        <div class="ta-box">
+          <textarea id="text-input" placeholder="Schreib hier deinen Text …" spellcheck="true" lang="de"></textarea>
+          <button id="text-grip" class="ta-grip" type="button" aria-label="Textfeld größer oder kleiner ziehen"></button>
+        </div>
         <p class="tpl-label" id="tpl-label">Oder starte mit einer Vorlage</p>
         <div id="templates" class="templates" role="group" aria-labelledby="tpl-label"></div>
         <button id="text-restore" hidden><svg class="icon"><use href="#i-reset"/></svg><span>Gelöschten Text wiederherstellen</span></button>

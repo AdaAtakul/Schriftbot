@@ -91,6 +91,21 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
   input.value = getSettings().text || '';
   let seed = getSettings().seed || 1;
 
+  // Handy: Textfeld an der Ecke unten rechts in der Höhe ziehen. Die Höhe merkt sich das Gerät (nur Ansicht).
+  const grip = $('text-grip'), phone = matchMedia('(max-width: 700px)');
+  try { const h = +localStorage.getItem('textHeight'); if (h && phone.matches) input.style.height = h + 'px'; } catch {}
+  grip.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    grip.setPointerCapture(e.pointerId);
+    const y0 = e.clientY, h0 = input.offsetHeight;
+    const move = ev => { input.style.height = Math.round(Math.min(Math.max(h0 + ev.clientY - y0, 72), innerHeight * 0.7)) + 'px'; };
+    const up = () => {
+      grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up);
+      try { localStorage.setItem('textHeight', input.offsetHeight); } catch {}
+    };
+    grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
+  });
+
   // ---------- Bedienelemente ----------
   // Papier als Vorschaubilder (wie die Vorlagen in GoodNotes), in der gewählten Papierfarbe
   const paperEl = $('paper');

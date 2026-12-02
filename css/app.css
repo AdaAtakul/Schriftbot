@@ -845,6 +845,10 @@ button.small { padding: 0 10px; font-size: 0.882rem; font-weight: 500; }
 #text-delete:disabled { background: transparent; }
 #text-input { flex: 1 1 auto; min-height: 200px; padding: 14px 16px; border-radius: 14px; border-color: var(--border-strong); line-height: 1.6; box-shadow: none; }
 #text-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+/* Ecke unten rechts zum Ziehen (nur Handy, siehe Media-Query unten) */
+.ta-box { position: relative; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.ta-grip { display: none; position: absolute; right: 2px; bottom: 2px; width: 36px; height: 36px; padding: 0; border: 0; background: transparent; cursor: ns-resize; touch-action: none; }
+.ta-grip::before { content: ''; position: absolute; right: 9px; bottom: 9px; width: 16px; height: 16px; background: linear-gradient(135deg, transparent 0 46%, var(--muted) 46% 54%, transparent 54% 72%, var(--muted) 72% 80%, transparent 80%); }
 .view-schreiben .editor .status { margin: 0; font-size: 0.824rem; color: var(--muted); }
 .view-schreiben .editor .status.warn { color: var(--warn); }
 
@@ -940,7 +944,7 @@ button.small { padding: 0 10px; font-size: 0.882rem; font-weight: 500; }
   .pop { left: 8px !important; right: 8px; width: auto; max-width: none; }
   .pop-wide { max-height: 60vh; }
   .view-schreiben .pages { flex: none; overflow: visible; padding: 16px 16px 8px; }
-  .pagebar { position: static; transform: none; align-self: center; margin: 0 0 16px; }
+  .pagebar { position: static; transform: none; align-self: center; margin: 0 0 16px; max-width: calc(100% - 24px); flex-wrap: wrap; justify-content: center; white-space: normal; } /* sonst 400 px breit: seitliches Verschieben */
   .share-again { position: fixed; right: 16px; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (max-width: 420px) {
@@ -1079,7 +1083,8 @@ select:not([multiple]) { background-image: var(--chev) !important; background-re
 @media (max-width: 700px) {
   .lead-wide { display: none; } .lead-narrow { display: inline; }
   .editor-lead { margin-bottom: 8px; }
-  #text-input { min-height: 72px; height: 11vh; }
+  #text-input { min-height: 72px; height: 11vh; padding-bottom: 26px; }
+  .ta-grip { display: block; }
   .tpl-label { margin-top: 8px; }
   .lookbar .lb-sep, .lb-more-long { display: none; }
   .lookbar .lb-font { order: 0; } .lookbar [data-pop="pop-paper"] { order: 1; } .lookbar .lb-more { order: 2; }
@@ -1287,6 +1292,21 @@ select:not([multiple]) { background-image: var(--chev) !important; background-re
 .snap-griff.tr { left: 100%; top: 0; }
 .snap-griff.bl { left: 0; top: 100%; }
 .snap-griff.br { left: 100%; top: 100%; }
+/* Handy: Text oben, Foto und Leiste darunter (sonst schmale Spalte rechts) */
+@media (max-width: 700px) {
+  .view-schnappschuss:not([hidden]) { flex-direction: column; min-height: auto; } /* sonst schiebt sich die Leiste unter die Tab-Leiste */
+  .view-schnappschuss .editor { width: 100%; max-width: none; min-width: 0; overflow: visible; padding: 16px; border-right: 0; border-bottom: 1px solid var(--border); }
+  .view-schnappschuss .stage { flex: none; overflow: visible; }
+  .view-schnappschuss .snap-buehne { padding: 16px; overflow: visible; }
+  .view-schnappschuss .lookbar-wrap { position: relative; top: auto; justify-content: flex-start; padding: 12px 12px 0; }
+  .view-schnappschuss .pagebar { margin-bottom: 16px; }
+}
+/* Handy: Tipp-Ziele mindestens 44 px (Apple-Empfehlung); am Desktop unverändert */
+@media (max-width: 700px) {
+  .templates .tpl-chip, .rec-chip, #export-btn, #share-profile-btn, #import-btn, button.small { min-height: 44px; }
+  .lb-style input[type="range"] { height: 44px; }
+  .snap-griff::after { content: ''; position: absolute; inset: -9px; border-radius: 50%; } /* größere Trefferfläche um den Griff */
+}
 /* Gemeinsame Leiste im Foto-Reiter: Hintergrund und Linienfarbe dazu; Zusehen und Papierfarbe passen nicht zum Foto */
 .lookbar-wrap .snap-only { display: none; }
 .view-schnappschuss .lookbar-wrap .lb-btn.snap-only { display: inline-flex; }
