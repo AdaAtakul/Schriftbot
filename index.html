@@ -349,7 +349,7 @@
           <div id="pop-paper" class="pop" role="dialog" aria-label="Papier" hidden>
             <div id="paper" class="paper-grid" role="radiogroup" aria-label="Papier"></div>
             <div class="pop-row snap-hide"><span>Papierfarbe</span><div id="paper-color" class="swatches"></div></div>
-            <div class="pop-row snap-only"><span>Linienfarbe</span><input type="color" id="snap-linienfarbe" value="#8ca5d7" aria-label="Linienfarbe"></div>
+            <div class="pop-row snap-only"><span>Linienfarbe</span><input type="color" id="snap-linienfarbe" value="#000000" aria-label="Linienfarbe"></div>
           </div>
           <div id="pop-more" class="pop pop-wide" role="dialog" aria-label="Mehr anpassen" hidden>
             <div class="row more-actions">
@@ -568,8 +568,8 @@
           </div>
         </div>
         <div class="pagebar" role="toolbar" aria-label="Zuschnitt und Speichern">
-          <span class="page-info">Rahmen verschieben oder Ecken ziehen</span>
-          <button type="button" id="snap-ganz" class="ghost zoom-val" title="Zuschnitt zurücksetzen">Ganzes Bild</button>
+          <span class="page-info" id="snap-hilfe">Blatt ist zugeschnitten</span>
+          <button type="button" id="snap-ganz" class="ghost zoom-val" title="Ganzes Foto zeigen und Rahmen anpassen">Zuschnitt ändern</button>
           <span class="lb-sep" aria-hidden="true"></span>
           <button id="snap-laden" class="primary pill" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span>Als JPG speichern</span></button>
         </div>

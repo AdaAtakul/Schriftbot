@@ -1315,3 +1315,12 @@ select:not([multiple]) { background-image: var(--chev) !important; background-re
 .lb-thumb { width: 22px; height: 28px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border); }
 #snap-linienfarbe { width: 44px; height: 32px; padding: 2px; border: 1px solid var(--border); border-radius: 8px; background: transparent; }
 #pop-bg .snap-fotos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+/* Rückmeldung bei jeder Änderung: kurz abgedunkelt beim Rechnen, dann Blitz und Scharfstellen */
+.snap-bildbox { transition: opacity .15s ease; }
+.snap-bildbox.laedt { opacity: .55; }
+.snap-bildbox.neu #snap-vorschau { animation: snap-fokus .45s cubic-bezier(.2, .8, .2, 1); }
+.snap-bildbox.neu::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #fff; pointer-events: none; animation: snap-blitz .32s ease-out forwards; }
+@keyframes snap-fokus { 0% { filter: blur(6px); transform: scale(1.015); } 100% { filter: blur(0); transform: scale(1); } }
+@keyframes snap-blitz { 0% { opacity: 0; } 25% { opacity: .6; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .snap-bildbox.neu #snap-vorschau, .snap-bildbox.neu::after { animation: none; } }

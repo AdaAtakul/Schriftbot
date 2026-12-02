@@ -126,22 +126,22 @@ export function initSchnappschuss(profile, schreiben) {
     if (view.hidden || !quads || fotoId == null) { veraltet = true; return; }
     veraltet = false;
     const mein = ++job;
+    el.bildbox.classList.add('laedt');
     try {
       const img = await bild(fotoId);
       if (mein !== job) return;
-      if (!profile.glyphs) { el.hinweis.textContent = 'Die Schrift wird noch geladen …'; return; }
+      if (!profile.glyphs) { el.hinweis.textContent = 'Die Schrift wird noch geladen …'; el.bildbox.classList.remove('laedt'); return; }
       const s = current(), o = options(s), seed = schreiben.getSeed();
       const text = el.text.value.trim() ? el.text.value : SAMPLE;
       const res = layout(text, profile, o, seed);
       const page = res.pages[0];
-      if (!page) { el.hinweis.textContent = 'Kein Text zum Anzeigen.'; el.laden.disabled = true; return; }
+      if (!page) { el.hinweis.textContent = 'Kein Text zum Anzeigen.'; el.laden.disabled = true; el.bildbox.classList.remove('laedt'); return; }
       const schichten = [];
       if (o.paper !== 'blanko') schichten.push(linienEbene(o.paper, el.farbe.value));
       schichten.push(ebene(ctx => drawPage(ctx, page, inkColor(s), o.penSize, o.pen)));
       letztes = zusammensetzen(img, quads[fotoId], schichten, seed);
-      el.vorschau.width = letztes.width; el.vorschau.height = letztes.height;
-      el.vorschau.getContext('2d').drawImage(letztes, 0, 0);
-      rahmenZeigen();
+      zeigeVorschau();
+      if (mein === job) zeigeNeu();
       el.laden.disabled = false;
       const fehlt = [...new Set((res.missing || []).filter(c => c !== ' '))];
       const hinweise = [];
@@ -149,9 +149,36 @@ export function initSchnappschuss(profile, schreiben) {
       if (fehlt.length) hinweise.push('Noch nicht aufgenommen: ' + fehlt.join(' '));
       el.hinweis.textContent = hinweise.join(' ');
     } catch (e) {
+      el.bildbox.classList.remove('laedt');
       if (mein === job) el.hinweis.textContent = e.message;
     }
   }
+
+  // Standard: das zugeschnittene Blatt. „Zuschnitt ändern“: ganzes Foto mit Rahmen zum Anpassen.
+  let bearbeiten = false;
+  function zeigeVorschau() {
+    if (!letztes) return;
+    const src = bearbeiten ? letztes : zugeschnitten(letztes);
+    el.vorschau.width = src.width; el.vorschau.height = src.height;
+    el.vorschau.getContext('2d').drawImage(src, 0, 0);
+    el.rahmen.hidden = !bearbeiten;
+    rahmenZeigen();
+  }
+  const zuschnittBtn = $('snap-ganz');
+  zuschnittBtn.addEventListener('click', () => {
+    bearbeiten = !bearbeiten;
+    zuschnittBtn.textContent = bearbeiten ? 'Fertig' : 'Zuschnitt ändern';
+    $('snap-hilfe').textContent = bearbeiten ? 'Rahmen verschieben oder Ecken ziehen' : 'Blatt ist zugeschnitten';
+    zeigeVorschau();
+  });
+
+  // Kurze Rückmeldung, wenn ein neues Bild steht: Blitz und Scharfstellen (nach dem Ende entfernt)
+  function zeigeNeu() {
+    el.bildbox.classList.remove('laedt', 'neu');
+    void el.bildbox.offsetWidth; // Neustart der Animation erzwingen
+    el.bildbox.classList.add('neu');
+  }
+  el.vorschau.addEventListener('animationend', () => el.bildbox.classList.remove('neu'));
 
   // Zuschnitt: Rahmen und Griffe über der Vorschau
   function rahmenZeigen() {
@@ -215,10 +242,20 @@ export function initSchnappschuss(profile, schreiben) {
   el.rahmen.addEventListener('pointercancel', endeVerschieben);
 
   // Hintergrund: Auswahl im Menü der Leiste, die Vorschau im Knopf zeigt das gewählte Foto
-  function fotoWaehlen(id) {
+  // Standard-Zuschnitt: das Blatt mit einem schmalen Rand, der Hintergrund bleibt nur angedeutet
+  const RAND = 0.015;
+  async function fotoWaehlen(id) {
     fotoId = id;
     el.thumb.src = `${BASE}foto-${id}.jpg`;
     for (const b of el.fotos.children) b.setAttribute('aria-pressed', String(+b.dataset.id === id));
+    const img = await bild(id);
+    if (fotoId !== id) return; // inzwischen ein anderes Foto gewählt
+    const xs = quads[id].map(p => p[0] / img.naturalWidth), ys = quads[id].map(p => p[1] / img.naturalHeight);
+    zuschnitt = {
+      x0: Math.max(0, Math.min(...xs) - RAND), x1: Math.min(1, Math.max(...xs) + RAND),
+      y0: Math.max(0, Math.min(...ys) - RAND), y1: Math.min(1, Math.max(...ys) + RAND),
+    };
+    rahmenZeigen();
     render();
   }
 
@@ -258,7 +295,6 @@ export function initSchnappschuss(profile, schreiben) {
   $('reroll').addEventListener('click', render); // nach dem Handler von „Schreiben“, der den Zufall neu setzt
   el.farbe.addEventListener('change', render);
   el.text.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(render, 300); });
-  $('snap-ganz').addEventListener('click', () => { zuschnitt = { x0: 0, y0: 0, x1: 1, y1: 1 }; rahmenZeigen(); });
   el.laden.addEventListener('click', () => {
     if (!letztes) return;
     zugeschnitten(letztes).toBlob(blob => {

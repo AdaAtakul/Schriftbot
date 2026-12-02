@@ -8,10 +8,11 @@ const LINE = 0.5;     // Linienstärke (pt)
 const BOTTOM = 13.2;  // Linierte Vorlagen enden mindestens so weit über dem unteren Rand (pt)
 const DOT_R = 0.5;    // Punktradius (pt)
 
+// Reihenfolge im Papier-Menü: liniert, blanko, kariert, gepunktet
 export const PAPER_KINDS = {
-  'blanko':         { label: 'Blanko' },
   'liniert-breit':  { label: 'Liniert breit', ruled: { first: 49.5, step: 25 } },   // 8,82 mm
   'liniert-schmal': { label: 'Liniert schmal', ruled: { first: 50, step: 17.5 } },  // 6,17 mm
+  'blanko':         { label: 'Blanko' },
   'kariert':        { label: 'Kariert', grid: 16 },                                 // 5,64 mm
   'kariert-4':      { label: 'Kariert 4 mm', grid: 4 / PT },                        // eigene Maße, nicht GoodNotes
   'kariert-5':      { label: 'Kariert 5 mm', grid: 5 / PT },
