@@ -340,6 +340,12 @@
           </details>
           <button id="text-delete" class="icon-btn ghost small" aria-label="Ganzen Text löschen" title="Ganzen Text löschen"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button>
         </div>
+        <!-- Unordnung direkt über dem Text: sechs Stufen von ordentlich bis unordentlich -->
+        <div class="style-slider">
+          <span aria-hidden="true">Ordentlich</span>
+          <input type="range" id="style-range" min="0" max="5" step="1" aria-label="Stil">
+          <span aria-hidden="true">Unordentlich</span>
+        </div>
         <div class="ta-box">
           <textarea id="text-input" placeholder="Tippe hier – daneben erscheint dein Text sofort als Handschrift." spellcheck="true" lang="de"></textarea>
           <button id="text-grip" class="ta-grip" type="button" aria-label="Textfeld größer oder kleiner ziehen"></button>
@@ -410,6 +416,7 @@
         <button id="text-restore" hidden><svg class="icon"><use href="#i-reset"/></svg><span>Gelöschten Text wiederherstellen</span></button>
         <p id="schreiben-status" class="status"></p>
         <button id="fix-missing" class="ghost" type="button" hidden>Fehlende Zeichen ersetzen</button>
+        <button id="karo-vorschlag" class="ghost" type="button" hidden>Für Mathe: Karopapier nehmen</button>
         <!-- Werbeplatz: bleibt unsichtbar (hidden), bis ein Werbenetzwerk eingebunden ist. -->
         <aside class="ad-slot" aria-label="Anzeige" hidden></aside>
       </div>

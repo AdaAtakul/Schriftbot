@@ -11,6 +11,15 @@
         ],
         "createdAt": "2026-12-06T21:55:04.045Z",
         "reason": "Claude: #bg-thumb bekommt src zur Laufzeit von js/schnappschuss.js und ist nur im Foto-Reiter sichtbar"
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-06T23:12:40.734Z",
+        "reason": "Claude triage: sheet-scan-dot pulses only inside the live scan-status pill while a scan is actually running (role=status, aria-live); tied to a real ongoing process, predates this session"
       }
     ]
   }

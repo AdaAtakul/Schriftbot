@@ -10,7 +10,7 @@ import { buildGoodnotes } from './goodnotes.js';
 import { PAPER_KINDS, PAPER_COLORS, paperLines } from './paper.js';
 import { PRESETS, DEFAULT_STYLE, START_LOOK, styleValues, isModified, withStyleValue, migrateStyle, hueColor } from './stil.js';
 import { ask, info } from './dialog.js';
-import { ersetzeFehlende } from './einfuegen.js';
+import { ersetzeFehlende, istMathe } from './einfuegen.js';
 
 // Papier wie in GoodNotes (Maße in js/paper.js); Zeilen stehen genau auf Linien, Karos bzw. Punktreihen.
 export const PAPERS = PAPER_KINDS;
@@ -135,6 +135,7 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
     l.textContent = p.label;
     b.append(c, l);
     b.addEventListener('click', () => {
+      setSetting('paperBeforeKaro', null); // selbst gewählt: kein automatisches Zurück mehr
       setSetting('paper', key);
       const pl = paperLines(key);
       // Liniert: eine Zeile je Linie. Karos/Punkte liegen enger (5,64 mm): jede zweite Reihe, sonst stoßen die Zeilen aneinander.
@@ -144,6 +145,20 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
       render();
     });
     paperEl.append(b);
+  }
+  // Mathe-Text: Karo vorschlagen. Nach dem Umstellen geht es zurück aufs vorige Papier, sobald der Text keine Rechnung mehr ist.
+  const karoBtn = $('karo-vorschlag');
+  const pickPaper = key => paperEl.querySelector(`[data-paper="${key}"]`)?.click();
+  karoBtn.addEventListener('click', () => {
+    const vorher = options().paper;
+    pickPaper('kariert');
+    setSetting('paperBeforeKaro', vorher);
+  });
+  function karoPruefen() {
+    const vorher = getSettings().paperBeforeKaro, mathe = istMathe(input.value);
+    if (vorher && !mathe) { pickPaper(PAPERS[vorher] ? vorher : STANDARD.paper); return true; }
+    karoBtn.hidden = !mathe || options().paper.startsWith('kariert');
+    return false;
   }
   let thumbsFor = '';
   function drawThumbs(color) {
@@ -170,6 +185,10 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
 
   // Stil: Zeile in der Leiste, das Fenster listet die Vorlagen von sehr ordentlich bis sehr unordentlich
   const styleEl = $('style-list');
+  // Regler über dem Textfeld: dieselben Vorlagen der Reihe nach (0 = sehr ordentlich … 5 = sehr unordentlich)
+  const STYLE_ORDER = Object.keys(PRESETS), styleRange = $('style-range');
+  styleRange.max = STYLE_ORDER.length - 1;
+  styleRange.addEventListener('input', () => { setSetting('style', STYLE_ORDER[styleRange.value]); syncControls(); renderSoon(); });
   for (const [key, p] of Object.entries(PRESETS)) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -310,6 +329,9 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
     const styleKey = PRESETS[s.style] ? s.style : DEFAULT_STYLE;
     $('style-out').textContent = PRESETS[styleKey].label;
     for (const b of styleEl.children) b.setAttribute('aria-checked', b.dataset.style === styleKey);
+    styleRange.value = STYLE_ORDER.indexOf(styleKey);
+    styleRange.setAttribute('aria-valuetext', PRESETS[styleKey].label);
+    styleRange.title = PRESETS[styleKey].label;
     for (const b of penEl.children) b.setAttribute('aria-checked', b.dataset.pen === options(s).pen);
     // Gewählte Werte in den Zeilen der Seitenleiste
     $('paper-val').textContent = `${PAPERS[options(s).paper].label}, ${PAPER_COLORS[options(s).paperColor].label.toLowerCase()}`;
@@ -360,6 +382,7 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
   function render({ quick = false } = {}) {
     if (!quick) clearTimeout(fullTimer);
     if (!pagesEl.clientWidth) return; // Tab nicht sichtbar
+    if (karoPruefen()) return; // Papier gewechselt, das zeichnet neu
     const s = current(), o = options(s);
     const result = layout(shownText(), profile, o, seed);
     const color = inkColor(s);

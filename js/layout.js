@@ -101,8 +101,13 @@ const ALIASES = {
   '–': ['-'], '—': ['–', '-'], '…': ['...'], '\t': [' '], ' ': [' '],
   'ß': ['ss'], // fehlt das ß (z. B. in mitgelieferten Schriften), dann „ss“
   '•': ['-'], // Aufzählungspunkt: ohne Punkt-Aufnahme ein Strich
-  '×': ['x'], '÷': [':'], '−': ['-'], '²': ['2'], '³': ['3'], // Mathe ohne eigene Aufnahme
+  // Mathe ohne eigene Aufnahme (² und ³ werden als kleine Hochzahl gesetzt, siehe SUP)
+  '×': ['x'], '·': ['×', 'x'], '÷': [':'], '−': ['-'], '±': ['+-'], '≤': ['<='], '≥': ['>='], '→': ['->', '-'],
 };
+
+// Hochzahlen: x^2, x^(n+1), a^b – und ² ³ ohne eigene Aufnahme – klein und hochgestellt, Klammern fallen weg.
+const SUP = /\^(\([^()\s]+\)|\d+|\p{L})/u;
+const SUP_K = 0.6, SUP_LIFT = 0.9; // Größe; Anhebung in x-Höhen
 
 // Mathezeichen (Mathe-Paket) und Ziffern: auf Karos je ein Kästchen.
 const MATH = '×÷−^<>≤≥≠≈[]{}|²³°π√∞∑';
@@ -346,9 +351,18 @@ export function layout(text, profile, options = {}, seed = 1) {
     return { frac: { tg, bg, topW, botW }, w: Math.max(topW, botW) + 0.5 * unit, gap: o.spacing * unit };
   }
 
+  function superscript(t, r) {
+    const k = SUP_K;
+    return word(t.replace(/^\((.*)\)$/, '$1'), r, true).map(g => g.missing || g.frac ? g
+      : { ...g, u: g.u * k, dx: g.dx * k, w: g.w * k, gap: g.gap * k, dy: g.dy * k - SUP_LIFT * unit });
+  }
+
   function word(text, r, plain = false) {
+    text = text.replace(/[²³]/g, c => has(c) ? c : c === '²' ? '^2' : '^3');
     const fm = FRAC.exec(text);
     if (fm) return [...word(text.slice(0, fm.index), r, plain), fraction(fm[1], fm[2], r), ...word(text.slice(fm.index + fm[0].length), r, plain)];
+    const sm = SUP.exec(text);
+    if (sm) return [...word(text.slice(0, sm.index), r, plain), ...superscript(sm[1], r), ...word(text.slice(sm.index + sm[0].length), r, plain)];
     const chars = [...text], glyphs = [];
     for (let i = 0; i < chars.length;) {
       if ((r || pairRandom)() < o.connect) {

@@ -1,0 +1,55 @@
+// Selbsttest für Mathe-Zeichen beim Einfügen und Schreiben: node tests/mathe.test.mjs
+import assert from 'node:assert/strict';
+import { formelnEinfach, cleanPasted, ersetzeFehlende, istMathe } from '../js/einfuegen.js';
+import { layout, DEFAULTS } from '../js/layout.js';
+import { emptyProfile, variantsOf } from '../js/profile.js';
+
+// LaTeX aus ChatGPT → einfache Schreibweise, Bedeutung bleibt erhalten
+const F = formelnEinfach;
+assert.equal(F('$x^{n+1}$'), 'x^(n+1)', 'Hochzahl mit mehreren Zeichen behält Klammer');
+assert.equal(F('$x^{2}$'), 'x^2');
+assert.equal(F('$\\sqrt{2}$ und $\\sqrt2$'), '√(2) und √2');
+assert.equal(F('$90^\\circ$ und $90^{\\circ}$'), '90° und 90°');
+assert.equal(F('$5 \\text{ cm} \\cdot 3\\,\\text{m}$'), '5  cm × 3 m');
+assert.equal(F('$a \\neq b$, $a \\ne b$'), 'a ≠ b, a ≠ b');
+assert.equal(F('$\\pm 3$'), '± 3');
+assert.equal(F('$x \\to \\infty$'), 'x → ∞');
+assert.equal(F('$50\\%$'), '50%');
+assert.equal(F('$\\left( a \\right)$'), '( a )');
+assert.equal(F('$\\frac{1}{2} + \\dfrac{a+1}{b}$'), '1/2 + (a+1)/b');
+
+// Pfeile und Malpunkt beim Einfügen nicht zu Minus machen (x → 3 ist nicht x - 3)
+assert.equal(cleanPasted('x → 3'), 'x → 3');
+assert.equal(cleanPasted('2·3 = 6'), '2·3 = 6');
+
+// Fehlt ein Mathe-Zeichen in der Schrift, wird es sinngleich ersetzt statt gelöscht
+const fix = ersetzeFehlende('x ≤ 3, y ≥ 1, a ≠ b, π ≈ 3,14, √9, 90°, ∞, ± 2, x², 1 < 2 > 0', ['≤', '≥', '≠', '≈', 'π', '√', '°', '∞', '±', '²', '<', '>']);
+assert.equal(fix.text, 'x kleiner gleich 3, y größer gleich 1, a ungleich b, pi ungefähr 3,14, Wurzel 9, 90 Grad, unendlich, plus/minus 2, x^2, 1 kleiner als 2 größer als 0');
+assert.equal(ersetzeFehlende('2·3', ['·']).text, '2x3', 'Malpunkt wird Mal, nicht Minus');
+
+// Schreiben: Hochzahlen klein und hochgestellt, Ersatz über vorhandene Zeichen
+const p = emptyProfile();
+for (const c of '0123456789abnx+-()<=>:') variantsOf(p, c).forEach(v => v.push([[0.2, 0, 0.5, 0], [0.9, -1, 0.5, 10]]));
+const run = t => layout(t, p, { ...DEFAULTS, chaos: 0 });
+const small = it => it.s < DEFAULTS.xHeight * 0.8;
+
+for (const t of ['x²', 'x^2', 'x^(n+1)']) {
+  const r = run(t), it = r.pages[0].items;
+  assert.deepEqual(r.missing, [], `${t}: nichts fehlt`);
+  const [base, ...sup] = it;
+  assert.ok(!small(base) && sup.length && sup.every(small), `${t}: Hochzahl klein`);
+  assert.ok(sup.every(s => s.y < base.y - DEFAULTS.xHeight * 0.5), `${t}: Hochzahl hochgestellt`);
+}
+assert.equal(run('x^(n+1)').pages[0].items.length, 4, 'Klammern um die Hochzahl fallen weg');
+assert.equal(run('a ^ b').pages[0].items.length, 3, 'einzelnes ^ bleibt ein Zeichen');
+
+for (const [t, n] of [['a ≤ b', 4], ['a ≥ b', 4], ['a ± b', 4], ['a → b', 4], ['2·3', 3], ['6÷2', 3], ['2×3', 3], ['5−1', 3]]) {
+  const r = run(t);
+  assert.deepEqual(r.missing, [], `${t}: über Ersatz geschrieben`);
+  assert.equal(r.pages[0].items.length, n, `${t}: ${n} Zeichen`);
+}
+// Erkennung für den Karo-Vorschlag
+for (const t of ['3 + 4 = 7', 'Aufgabe 1:\nx² + 2x = 0\nx = 0', 'a^(n+1)', '5 · 3 ≤ 20', 'x = -2']) assert.ok(istMathe(t), t);
+for (const t of ['', 'Liebe Oma,\nam 12/05/2026 komme ich.', 'Siehe Seite 3-4', 'Hallo\nwie geht es dir?\nIch habe 2 Katzen.',
+  'Sehr geehrte Frau Becker,\n\nleider konnte Mia nicht kommen.\nDanke.\nPS: 2 + 2 = 4']) assert.ok(!istMathe(t), JSON.stringify(t));
+console.log('OK – Mathe');
