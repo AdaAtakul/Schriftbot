@@ -9,6 +9,7 @@ import { fillStrokes } from './ink.js';
 import { info, askText, toast } from './dialog.js';
 
 const MAX_PAGES = 5;
+const SCAN_DPI = 400; // doppelt so fein wie beim Blatt: Schlaufen bleiben offen, dünne Verbindungen (Arme des k) reißen nicht ab
 // Phase 1: nur einzelne Zeichen (verbundene Paare und das Leerzeichen kommen nicht aus dem Scan)
 const CHARS = GROUPS.filter(g => !g.optional && !g.pairs).flatMap(g => g.chars).filter(c => c !== ' ');
 // Text im PDF (z. B. die Handschrift-Erkennung von GoodNotes) → Wörter mit Kasten in Pixeln.
@@ -49,36 +50,42 @@ export function initScan(own, onSaved) {
         data.error ? reject(new Error(data.error)) : resolve(data.items);
       };
       w.onerror = e => { w.terminate(); reject(new Error(e.message || 'Die Erkennung ist abgestürzt.')); };
-      w.postMessage({ img: canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height), words, chars: CHARS });
+      const img = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+      w.postMessage({ img, words, chars: CHARS }, [img.data.buffer]); // übergeben statt kopieren (~60 MB je Seite)
     }).finally(() => { worker = null; });
   }
 
   async function read(file) {
     if (!isPdf(file)) return info('Bitte eine PDF-Datei wählen. Am besten exportierst du die Seite in GoodNotes als PDF – dann weiß DeineSchrift, welche Wörter dastehen.', { title: 'Nur PDF' });
     fileName = file.name;
-    const pages = [];
     show('stage');
     $('scan-status').textContent = 'Datei wird geöffnet …';
-    try {
-      await importFile(file, ({ canvas, index, items }) => { if (index < MAX_PAGES) pages.push({ canvas, words: wordsOf(items || []) }); });
-    } catch (err) { show('start'); return info('Die Datei konnte nicht geöffnet werden: ' + err.message); }
-    pageCount = pages.length;
-    const preview = $('scan-preview');
-    preview.width = pages[0].canvas.width; preview.height = pages[0].canvas.height;
-    preview.getContext('2d').drawImage(pages[0].canvas, 0, 0);
+    // Jede Seite gleich nach dem Rastern erkennen und freigeben: bei 400 dpi hat eine Seite ~60 MB,
+    // fünf auf einmal sprengen den Canvas-Speicher des iPads.
     const items = [];
+    let opened = false, withText = false;
+    pageCount = 0;
     try {
-      for (const [i, { canvas, words }] of pages.entries()) {
-        const label = pages.length > 1 ? ` (Seite ${i + 1} von ${pages.length})` : '';
+      await importFile(file, async ({ canvas, index, items: text, count }) => {
+        opened = true;
+        if (index === 0) {
+          const preview = $('scan-preview'), f = Math.min(1, 1654 / canvas.width);
+          preview.width = Math.round(canvas.width * f); preview.height = Math.round(canvas.height * f);
+          preview.getContext('2d').drawImage(canvas, 0, 0, preview.width, preview.height);
+        }
+        const words = wordsOf(text || []), label = count > 1 ? ` (Seite ${index + 1} von ${count})` : '';
+        withText ||= words.length > 0;
         $('scan-status').textContent = `Buchstaben werden erkannt${label} …`;
         items.push(...await recognizePage(canvas, words, p => { $('scan-status').textContent = `Buchstaben werden erkannt${label} … ${Math.round(p * 100)} %`; }));
-      }
+        canvas.width = canvas.height = 0;
+        pageCount++;
+      }, { maxPages: MAX_PAGES, dpi: SCAN_DPI });
     } catch (err) {
       show('start');
-      if (!err.aborted) info(err.message, { title: 'Seite nicht gelesen' });
+      if (!err.aborted) info(opened ? err.message : 'Die Datei konnte nicht geöffnet werden: ' + err.message, opened ? { title: 'Seite nicht gelesen' } : undefined);
       return;
     }
-    if (!pages.some(p => p.words.length)) toast('Dieses PDF enthält keine Texterkennung – die Buchstaben werden frei erkannt und sind unsicherer.');
+    if (!withText) toast('Dieses PDF enthält keine Texterkennung – die Buchstaben werden frei erkannt und sind unsicherer.');
     found = new Map();
     for (const g of items) if (CHARS.includes(g.ch)) (found.get(g.ch) || found.set(g.ch, []).get(g.ch)).push(g);
     for (const list of found.values()) list.sort((a, b) => RANK[a.status] - RANK[b.status] || b.conf - a.conf || a.strokes.length - b.strokes.length);

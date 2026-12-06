@@ -8,10 +8,14 @@ const LINE = 0.5;     // Linienstärke (pt)
 const BOTTOM = 13.2;  // Linierte Vorlagen enden mindestens so weit über dem unteren Rand (pt)
 const DOT_R = 0.5;    // Punktradius (pt)
 
+// Schulheft: Maße des Vorbild-Blatts in mm (Linienmitte, Abstand, Randlinien links und rechts)
+export const HEFT = { first: 19.8, step: 9, left: 23.8, right: 178.7, gapL: 4, gapR: 3 };
+
 // Reihenfolge im Papier-Menü: liniert, blanko, kariert, gepunktet
 export const PAPER_KINDS = {
   'liniert-breit':  { label: 'Liniert breit', ruled: { first: 49.5, step: 25 } },   // 8,82 mm
   'liniert-schmal': { label: 'Liniert schmal', ruled: { first: 50, step: 17.5 } },  // 6,17 mm
+  'schulheft':      { label: 'Schulheft', ruled: { first: HEFT.first / PT - LINE / 2, step: HEFT.step / PT }, heft: true },
   'blanko':         { label: 'Blanko' },
   'kariert':        { label: 'Kariert', grid: 16 },                                 // 5,64 mm
   'kariert-4':      { label: 'Kariert 4 mm', grid: 4 / PT },                        // eigene Maße, nicht GoodNotes
@@ -34,6 +38,8 @@ export const PAPER_COLORS = {
 // cell: Kästchenbreite in mm (nur Karos), damit Ziffern je ein Kästchen belegen.
 export function paperLines(kind) {
   const k = PAPER_KINDS[kind] || PAPER_KINDS.blanko;
+  // Schulheft: der Text bleibt zwischen den Randlinien
+  if (k.heft) return { ruled: true, lineTop: HEFT.first, lineSpacing: HEFT.step, marginL: HEFT.left + HEFT.gapL, marginR: 210 - HEFT.right + HEFT.gapR };
   if (k.ruled) return { ruled: true, lineTop: (k.ruled.first + LINE / 2) * PT, lineSpacing: k.ruled.step * PT };
   if (k.grid) return { ruled: true, lineTop: (k.grid - LINE / 2) * PT, lineSpacing: k.grid * PT, cell: k.grid * PT };
   if (k.dots) return { ruled: true, lineTop: k.dots * PT, lineSpacing: k.dots * PT };
@@ -47,6 +53,7 @@ export function paperShapes(kind, color, w, h) {
   if (k.ruled) {
     for (let top = k.ruled.first; top + LINE <= H - BOTTOM; top += k.ruled.step) rects.push([0, top, W, LINE]);
   }
+  if (k.heft) for (const x of [HEFT.left, HEFT.right]) rects.push([x / PT - LINE / 2, 0, LINE, H]);
   if (k.grid) {
     for (let j = 1; k.grid * j - LINE < H; j++) rects.push([0, k.grid * j - LINE, W, LINE]);
     for (let i = 1; k.grid * i - LINE < W; i++) rects.push([k.grid * i - LINE, 0, LINE, H]);

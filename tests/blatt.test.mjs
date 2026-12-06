@@ -157,7 +157,14 @@ console.log('OK – Antwortlinien');
   assert.equal(items.length, 1);
   const [f] = aiFields(items, pages);
   assert.equal(f.text, 'Verwaltung');
-  assert.ok(Math.abs(f.x - 30) < 0.5 && Math.abs(f.w - 40) < 0.5 && Math.abs(f.y + f.h - 61) < 0.6, JSON.stringify(f)); // schreibt auf der Linie
+  assert.ok(Math.abs(f.x - 30) < 0.5 && Math.abs(f.w - 40) < 0.5 && Math.abs(f.y + f.base - 60) < 0.01, JSON.stringify(f)); // schreibt auf der Linie
+  // Grundlinie bleibt auf der Linie – mit voller Schrift und verkleinert (lange Antwort auf kurzer Linie)
+  for (const text of ['verwaltung', 'leiter der buchhaltung']) {
+    const r = layoutField({ ...f, text, auto: true }, p, o);
+    const ys = r.items.filter(it => it.strokes).flatMap(it => it.strokes.flat().map(q => it.y + q[1] * it.s));
+    assert.ok(r.xHeight === 3 || text.length > 15, `${text}: x-Höhe ${r.xHeight}`);
+    assert.ok(Math.abs(Math.max(...ys) - 60) < 0.3 && !r.overflow, `${text}: unten ${Math.max(...ys)}, x-Höhe ${r.xHeight}`);
+  }
   assert.equal(aiFields([{ page: 0, box_2d: [100, 100, 105, 600], text: 'a' }], pages).length, 1, 'Seite ab 0');
 }
 console.log('OK – nummerierte Linien');

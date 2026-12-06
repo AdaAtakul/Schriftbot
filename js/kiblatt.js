@@ -204,7 +204,7 @@ export function initKiBlatt({ ai, insertIntoField }) {
     return imgs.flatMap((data, i) => (onlyPage && onlyPage !== i + 1 ? [] : [textPart(`Arbeitsblatt „${ai.sheetName()}“, Seite ${i + 1}:`), filePart('image/jpeg', data)]));
   }
   $('ki-fill').addEventListener('click', () => run('Blatt wird vorbereitet …', async (signal, step, track, onRetry) => {
-    const marks = ai.answerLines(); // Antwortlinien findet DeineSchrift selbst; Gemini beantwortet sie nur noch
+    const marks = await ai.answerLines(); // Antwortlinien findet DeineSchrift selbst; Gemini beantwortet sie nur noch
     const sheet = await sheetParts(undefined, marks);
     const parts = [...sheet, ...materialParts()];
     if (partsBytes(parts) > MAX_BYTES) throw new Error('Blatt und Material sind zusammen zu groß (über 15 MB). Nimm weniger Material mit.');

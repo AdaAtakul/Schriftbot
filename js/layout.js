@@ -100,6 +100,7 @@ const ALIASES = {
   '’': ["'", '‘'], '‘': ["'"], '‚': [','], '”': ['“', '"'], '“': ['"'], '„': ['"'],
   '–': ['-'], '—': ['–', '-'], '…': ['...'], '\t': [' '], ' ': [' '],
   'ß': ['ss'], // fehlt das ß (z. B. in mitgelieferten Schriften), dann „ss“
+  '•': ['-'], // Aufzählungspunkt: ohne Punkt-Aufnahme ein Strich
   '×': ['x'], '÷': [':'], '−': ['-'], '²': ['2'], '³': ['3'], // Mathe ohne eigene Aufnahme
 };
 
@@ -108,6 +109,28 @@ const MATH = '×÷−^<>≤≥≠≈[]{}|²³°π√∞∑';
 const CELL_CHARS = new Set([...'0123456789', ...MATH]);
 // shortcut: feste Ziffernhöhe 1,7 x-Höhen statt deiner gemessenen, damit Ziffern in jedes Kästchen passen; upgrade: Höhe aus dem Profil messen
 const DIGIT_H = 1.7;
+
+// Aufzählungspunkt „•“: der normale Punkt der Schrift, größer und auf halber x-Höhe
+const BULLET = '•', BULLET_SCALE = 4.5, BULLET_LIFT = 0.4;
+
+// Akzente aus vorhandenen Zeichen: Basisbuchstabe plus Marke aus der Schrift (' für ´ und `, ^, - für ~, " für ¨, Komma für ¸).
+// key: Zeichen, aus dem die Marke entsteht; s: Größe; dy: Höhenversatz in x-Höhen (negativ = höher); rot: Drehung.
+const MARKS = {
+  '́': { key: "'", s: 1.6, dy: 0, rot: 0.5 },   // ´
+  '̀': { key: "'", s: 1.6, dy: 0, rot: -0.5 },  // `
+  '̂': { key: '^', alt: "'", s: 1.3, dy: 0, rot: 0 }, // ˆ
+  '̃': { key: '-', s: 1, dy: -0.8, rot: -0.2 },  // ~
+  '̈': { key: '"', s: 0.9, dy: 0.1, rot: 0 },      // ¨
+  '̧': { key: ',', s: 0.8, dy: 0, rot: 0 },        // ¸
+};
+const UPPER_LIFT = -0.6;
+
+// Brüche gestapelt: 3/4, (a+b)/2 – Zähler über einem Strich, Nenner darunter, beide kleiner.
+// Nicht bei Datumsangaben (12/05/2026) oder langen Zahlen; Klammern um Zähler oder Nenner fallen weg.
+const FRAC = /(?<![\d/])(\([^()\s]+\)|\d{1,3})\/(\([^()\s]+\)|\d{1,3})(?![\d/])/;
+const FRAC_K = 0.7;     // Größe von Zähler und Nenner
+const FRAC_BAR = -0.5;  // Bruchstrich in x-Höhen über der Grundlinie
+const FRAC_UP = 0.35, FRAC_DOWN = 1.55; // Grundlinie des Zählers über, des Nenners unter dem Strich (x-Höhen) // Marken über Großbuchstaben höher setzen
 
 const MISSING_W = 1; // Breite einer Fehlmarkierung in x-Höhen
 const SPACE_W = 1;   // Wortabstand, falls kein Leerzeichen aufgenommen wurde
@@ -244,7 +267,7 @@ export function layout(text, profile, options = {}, seed = 1) {
   // Karo: Ziffern und Mathezeichen je ein Kästchen, mittig und nicht größer als das Kästchen (Kästchen 0 = aus)
   const cell = o.cell || 0, numUnit = cell ? Math.min(unit, cell * 0.85 / DIGIT_H) : unit;
   const snapCell = v => Math.ceil(v / cell - 1e-6) * cell; // nächste Kästchenlinie rechts von v (Karos ab Blattkante)
-  const left = o.margin, right = o.pageW - o.margin, bottom = o.pageH - o.margin;
+  const left = o.marginL ?? o.margin, right = o.pageW - (o.marginR ?? o.margin), bottom = o.pageH - o.margin;
   const has = key => recordedCount(profile, key) > 0;
   // Aufgenommene Paare, längste zuerst (aus „sch“ wird nicht „s“ + „ch“).
   const pairs = groupsFor(profile).find(g => g.pairs).chars
@@ -276,15 +299,15 @@ export function layout(text, profile, options = {}, seed = 1) {
     return null;
   }
 
-  function glyph(key, r, u = unit) {
+  function glyph(key, r, u = unit, turn = 0) {
     const strokes = pick(key, r);
     const b = bounds(strokes);
     const pad = PEN_SIZE / 2;
     const sc = (1 + jitter(CHAOS.size, r)) * (1 + FATIGUE.size * tired);
     const gap = (o.spacing + jitter(CHAOS.gap, r) + FATIGUE.gap * tired) * unit, shift = jitter(CHAOS.shift, r);
-    const rot = jitter(CHAOS.rotate, r) + FATIGUE.lean * tired;
+    const rot = jitter(CHAOS.rotate, r) + FATIGUE.lean * tired + turn;
     // Um die Buchstabenmitte drehen statt um den linken Fußpunkt, sonst hebt die rechte Seite von der Linie ab.
-    const cx = (b.minX + b.maxX) / 2, cy = -0.5, cos = Math.cos(rot), sin = Math.sin(rot);
+    const cx = (b.minX + b.maxX) / 2, cy = turn ? -1 : -0.5, cos = Math.cos(rot), sin = Math.sin(rot);
     return {
       strokes, sc, u, minX: b.minX, maxX: b.maxX, gap, rot,
       dx: (pad - b.minX + cx - (cx * cos - cy * sin)) * u * sc,
@@ -293,13 +316,39 @@ export function layout(text, profile, options = {}, seed = 1) {
     };
   }
 
+  // Zeichen mit Akzent oder ¿ ¡ aus vorhandenen Zeichen setzen, sonst null.
+  function compose(ch, r) {
+    if (ch === '¿' && has('?')) return glyph('?', r, unit, Math.PI);
+    if (ch === '¡' && has('!')) return glyph('!', r, unit, Math.PI);
+    const parts = [...ch.normalize('NFD')];
+    if (parts.length !== 2) return null;
+    const m = MARKS[parts[1]], keys = resolve(parts[0]);
+    if (!m || !keys || keys.length !== 1) return null;
+    const key = has(m.key) ? m.key : m.alt && has(m.alt) ? m.alt : null;
+    if (!key) return null;
+    const g = glyph(keys[0], r), mark = glyph(key, r, unit * m.s);
+    const upper = parts[0] !== parts[0].toLowerCase();
+    g.over = [{ g: mark, ox: (g.w - mark.w) / 2, dy: (m.dy + (upper && m.dy <= 0.1 && key !== ',' ? UPPER_LIFT : 0)) * unit, rot: m.rot }];
+    return g;
+  }
+
   // Ziffer oder Mathezeichen im Kästchen: volle Kästchenbreite, Zeichen selbst mittig darin.
   function cellGlyph(key, r) {
     const g = glyph(key, r, numUnit);
     return { ...g, num: true, ink: g.w, w: cell, gap: 0 };
   }
 
-  function word(text, r) {
+  // Bruch als ein Zeichen: w ist die Breite des längeren Teils plus etwas Überstand des Strichs
+  function fraction(top, bottom, r) {
+    const strip = t => t.replace(/^\((.*)\)$/, '$1');
+    const tg = word(strip(top), r, true), bg = word(strip(bottom), r, true);
+    const topW = widthOf(tg) * FRAC_K, botW = widthOf(bg) * FRAC_K;
+    return { frac: { tg, bg, topW, botW }, w: Math.max(topW, botW) + 0.5 * unit, gap: o.spacing * unit };
+  }
+
+  function word(text, r, plain = false) {
+    const fm = FRAC.exec(text);
+    if (fm) return [...word(text.slice(0, fm.index), r, plain), fraction(fm[1], fm[2], r), ...word(text.slice(fm.index + fm[0].length), r, plain)];
     const chars = [...text], glyphs = [];
     for (let i = 0; i < chars.length;) {
       if ((r || pairRandom)() < o.connect) {
@@ -310,7 +359,16 @@ export function layout(text, profile, options = {}, seed = 1) {
           continue;
         }
       }
-      const keys = resolve(chars[i]), num = cell > 0 && CELL_CHARS.has(chars[i]);
+      if (chars[i] === BULLET && has('.')) {
+        const g = glyph('.', r, unit * BULLET_SCALE);
+        g.dy -= BULLET_LIFT * unit;
+        glyphs.push(g);
+        i++;
+        continue;
+      }
+      const keys = resolve(chars[i]), num = !plain && cell > 0 && CELL_CHARS.has(chars[i]);
+      const comp = keys ? null : compose(chars[i], r);
+      if (comp) { glyphs.push(comp); i++; continue; }
       if (keys) glyphs.push(...keys.map(k => num ? cellGlyph(k, r) : glyph(k, r)));
       else {
         missing.add(chars[i]);
@@ -366,6 +424,30 @@ export function layout(text, profile, options = {}, seed = 1) {
   };
 
   const widthOf = glyphs => glyphs.reduce((n, g, i) => n + g.w + (i ? g.gap : 0), 0);
+  // Bruch: Zähler und Nenner mittig, dazwischen ein leicht verjüngter Strich
+  function placeFraction(g, x0, y, tilt, flow) {
+    const { tg, bg, topW, botW } = g.frac, k = FRAC_K, rot = tilt + lineAngle;
+    const ink = wobble ? { ink: inkAt(x0, flow) } : {};
+    const row = (glyphs, width, base) => {
+      let xx = x0 + (g.w - width) / 2;
+      glyphs.forEach((h, i) => {
+        if (i) xx += h.gap * k;
+        if (h.missing) page.items.push({ missing: h.missing, x: xx, y: base, w: h.w * k, s: unit * k, rot });
+        else page.items.push({ strokes: h.strokes, x: xx + h.dx * k, y: base + h.dy * k, s: h.u * h.sc * k, rot: h.rot + rot, ...ink });
+        xx += h.w * k;
+      });
+    };
+    const bar = y + FRAC_BAR * unit;
+    row(tg, topW, bar - FRAC_UP * unit);
+    row(bg, botW, bar + FRAC_DOWN * unit);
+    const len = g.w / unit, p = typicalPressure(profile.glyphs), n = 12;
+    const stroke = Array.from({ length: n + 1 }, (_, i) => {
+      const t = i / n;
+      return [0.1 + (len - 0.2) * t, 0.03 * Math.sin(t * 3), p * (0.6 + 0.4 * Math.min(1, t * 5, (1 - t) * 5)), i * 8];
+    });
+    page.items.push({ strokes: [stroke], x: x0, y: bar, s: unit, rot, ...ink });
+  }
+
   // Wort setzen; gibt die x-Position des Wortanfangs zurück.
   function place(glyphs, sp, flow, rc) {
     if (x > lineStart && x + sp + widthOf(glyphs) > lineRight) newLine();
@@ -379,12 +461,18 @@ export function layout(text, profile, options = {}, seed = 1) {
       if (g.num) x = snapCell(x);
       if (x > lineStart && x + g.w > right) { newLine(); if (g.num) x = snapCell(x); from = x; } // Wort länger als eine Zeile
       const y = yAt(x) + wordDy + (x - from) * Math.tan(tilt);
-      if (g.missing) page.items.push({ missing: g.missing, x, y, w: g.w, s: g.num ? numUnit : unit, rot: lineAngle });
+      if (g.frac) placeFraction(g, x, y, tilt, flow);
+      else if (g.missing) page.items.push({ missing: g.missing, x, y, w: g.w, s: g.num ? numUnit : unit, rot: lineAngle });
       else {
         const ox = g.num ? (cell - g.ink) / 2 : 0; // Ziffer mittig im Kästchen
         const item = { strokes: g.strokes, x: x + ox + g.dx, y: y + g.dy, s: g.u * g.sc, rot: g.rot + tilt + lineAngle };
         if (wobble) item.ink = inkAt(x, flow);
         page.items.push(item);
+        for (const o of g.over || []) {
+          const mk = { strokes: o.g.strokes, x: x + o.ox + o.g.dx, y: y + o.dy + o.g.dy, s: o.g.u * o.g.sc, rot: o.g.rot + o.rot + tilt + lineAngle };
+          if (wobble) mk.ink = item.ink;
+          page.items.push(mk);
+        }
         // Korrektur: Buchstabe nachgezogen – leicht versetzt ein zweites Mal geschrieben
         if (rc && rc() < FIX.retrace * fix) {
           page.items.push({ ...item, retrace: true, x: item.x + (rc() - 0.5) * 0.08 * unit,
@@ -416,7 +504,7 @@ export function layout(text, profile, options = {}, seed = 1) {
     if (!fix || !(rc() < FIX.forget * fix) || sinceForget < FIX.gap) return false;
     const chars = [...w];
     if (wi === 0 || wi >= words.length - 1 || !words[wi + 1] || x <= lineStart) return false; // braucht Nachbarn links und rechts
-    if (chars.length < 2 || chars.length > 10 || !chars.every(c => resolve(c))) return false;
+    if (chars.length < 2 || chars.length > 10 || !chars.every(c => resolve(c)) || FRAC.test(w)) return false;
     sinceForget = 0;
     const cx = x + sp / 2, base = yAt(cx);
     page.items.push({ strokes: caretStrokes(rc, typicalPressure(profile.glyphs)), x: cx, y: base, s: unit, rot: lineAngle, caret: true });

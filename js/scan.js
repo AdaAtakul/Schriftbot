@@ -73,25 +73,119 @@ export function thin(m, w, h) {
   return a;
 }
 
-// Mittellinie als Linienzüge verfolgen: erst von Enden aus, dann übrige Schleifen (z. B. o)
-export function trace(sk, w, h) {
-  const left = sk.slice(), nb = p => {
+// Mittellinie als Linienzüge: Skelett → Graph (Enden/Kreuzungen als Knoten, Pixelwege als Kanten).
+// Stummel kürzer als spur (Pixel) fallen weg; an Kreuzungen werden Kanten, die am geradesten weiterlaufen,
+// zu einem Strich verbunden. So wird ein in einem Zug geschriebenes „a“ nicht zu vielen Einzelstücken.
+const RING = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];
+export function trace(sk, w, h, spur = 0) {
+  const a = sk.slice();
+  const nbrs = p => {
     const x = p % w, y = (p / w) | 0, out = [];
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      const nx = x + dx, ny = y + dy;
-      if ((dx || dy) && nx >= 0 && ny >= 0 && nx < w && ny < h && left[ny * w + nx]) out.push(ny * w + nx);
-    }
+    for (const [dx, dy] of RING) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < w && ny < h && a[ny * w + nx]) out.push(ny * w + nx); }
     return out;
   };
-  const walk = start => {
-    const line = [];
-    for (let p = start; p !== undefined;) { left[p] = 0; line.push([p % w, (p / w) | 0]); p = nb(p)[0]; }
-    return line;
-  };
-  const lines = [];
-  for (let pass = 0; pass < 2; pass++) {
-    for (let p = 0; p < left.length; p++) if (left[p] && (pass === 1 || nb(p).length === 1)) lines.push(walk(p));
+  // Treppenstufen weg: Pixel, deren Nachbarn auch ohne sie zusammenhängen (sonst entstehen Schein-Kreuzungen)
+  for (let p = 0; p < a.length; p++) {
+    if (!a[p]) continue;
+    const x = p % w, y = (p / w) | 0, n = RING.map(([dx, dy]) => (x + dx >= 0 && y + dy >= 0 && x + dx < w && y + dy < h ? a[(y + dy) * w + x + dx] : 0));
+    const on = n.map((v, k) => (v ? k : -1)).filter(k => k >= 0);
+    if (on.length < 2) continue;
+    // Ring-Nachbarn hängen zusammen, wenn sie aneinander grenzen (auch zwei gerade Nachbarn über Eck, z. B. N und O)
+    const seen = new Set([on[0]]), st = [on[0]];
+    while (st.length) {
+      const i = st.pop();
+      for (const j of on) { const d = (j - i + 8) % 8; if (!seen.has(j) && (d === 1 || d === 7 || ((d === 2 || d === 6) && i % 2 === 0))) { seen.add(j); st.push(j); } }
+    }
+    if (seen.size === on.length) a[p] = 0;
   }
+  // Knoten: Pixel mit ≠ 2 Nachbarn; benachbarte Knotenpixel bilden einen Knoten
+  const node = new Int32Array(a.length).fill(-1), nodes = [];
+  for (let p = 0; p < a.length; p++) {
+    if (!a[p] || node[p] >= 0 || nbrs(p).length === 2) continue;
+    const id = nodes.length, px = [p], st = [p];
+    node[p] = id;
+    while (st.length) for (const q of nbrs(st.pop())) if (node[q] < 0 && nbrs(q).length !== 2) { node[q] = id; px.push(q); st.push(q); }
+    nodes.push({ x: px.reduce((s, q) => s + (q % w), 0) / px.length, y: px.reduce((s, q) => s + ((q / w) | 0), 0) / px.length });
+  }
+  const xy = p => [p % w, (p / w) | 0], used = new Uint8Array(a.length), edges = [], pairDone = new Set();
+  for (let p = 0; p < a.length; p++) {
+    if (node[p] < 0) continue;
+    for (const q of nbrs(p)) {
+      if (node[q] >= 0) { // zwei Knoten direkt nebeneinander
+        const k = Math.min(p, q) + ',' + Math.max(p, q);
+        if (node[q] !== node[p] && !pairDone.has(k)) { pairDone.add(k); edges.push({ pts: [xy(p), xy(q)], n: [node[p], node[q]] }); }
+        continue;
+      }
+      if (used[q]) continue;
+      const pts = [xy(p)];
+      let prev = p, cur = q;
+      while (node[cur] < 0) {
+        used[cur] = 1; pts.push(xy(cur));
+        const nx = nbrs(cur).find(r => r !== prev && (node[r] >= 0 || !used[r]));
+        if (nx === undefined) break;
+        prev = cur; cur = nx;
+      }
+      if (node[cur] >= 0) pts.push(xy(cur));
+      edges.push({ pts, n: [node[p], node[cur] >= 0 ? node[cur] : -1] });
+    }
+  }
+  for (let p = 0; p < a.length; p++) { // Schleifen ohne Knoten (o, 0)
+    if (!a[p] || used[p] || node[p] >= 0) continue;
+    const pts = [];
+    for (let prev = -1, cur = p; cur !== undefined && !used[cur];) { used[cur] = 1; pts.push(xy(cur)); const nx = nbrs(cur).find(r => r !== prev && !used[r]); prev = cur; cur = nx; }
+    pts.push(pts[0]);
+    edges.push({ pts, n: [-1, -1] });
+  }
+  // Stummel abschneiden: kurze Kanten mit einem freien Ende an einer Kreuzung (zweimal, falls dadurch neue entstehen)
+  const degree = id => edges.reduce((s, e) => s + (e.dead ? 0 : (e.n[0] === id) + (e.n[1] === id)), 0);
+  for (let round = 0; round < 2; round++) {
+    for (const e of edges) {
+      if (e.dead || e.pts.length >= spur || e.n[0] < 0) continue;
+      const d0 = degree(e.n[0]), d1 = e.n[1] < 0 ? 1 : degree(e.n[1]);
+      if (e.n[0] === e.n[1] ? d0 > 2 : (d0 === 1) !== (d1 === 1) && Math.max(d0, d1) >= 3) e.dead = true;
+    }
+  }
+  const live = edges.filter(e => !e.dead);
+  // An jedem Knoten Kantenenden paaren, die am geradesten durchlaufen (Richtung aus ein paar Pixeln Abstand)
+  const reach = Math.max(3, spur);
+  const dirOf = (e, s) => {
+    const pts = s ? [...e.pts].reverse() : e.pts, o = pts[0], q = pts[Math.min(reach, pts.length - 1)];
+    const dx = q[0] - o[0], dy = q[1] - o[1], l = Math.hypot(dx, dy) || 1;
+    return [dx / l, dy / l];
+  };
+  const partner = new Map();
+  for (let id = 0; id < nodes.length; id++) {
+    const ends = [];
+    live.forEach((e, i) => { for (const s of [0, 1]) if (e.n[s] === id) ends.push({ k: i * 2 + s, d: dirOf(e, s) }); });
+    const cand = [];
+    for (let i = 0; i < ends.length; i++) for (let j = i + 1; j < ends.length; j++) {
+      if ((ends[i].k >> 1) === (ends[j].k >> 1) && ends.length > 2) continue; // eine Schleife nur schließen, wenn nichts anderes da ist
+      const dot = ends[i].d[0] * ends[j].d[0] + ends[i].d[1] * ends[j].d[1];
+      if (ends.length === 2 || dot < 0.5) cand.push({ i, j, dot });
+    }
+    const taken = new Set();
+    for (const c of cand.sort((x, y) => x.dot - y.dot)) {
+      if (taken.has(c.i) || taken.has(c.j)) continue;
+      taken.add(c.i); taken.add(c.j);
+      partner.set(ends[c.i].k, ends[c.j].k); partner.set(ends[c.j].k, ends[c.i].k);
+    }
+  }
+  // Kanten zu Strichen verketten: erst von freien Enden aus, dann geschlossene Ringe
+  const done = new Set(), lines = [];
+  const chain = (i, s) => {
+    const line = [];
+    for (let k = i * 2 + s; k !== undefined && !done.has(k >> 1);) {
+      const e = live[k >> 1], pts = k & 1 ? [...e.pts].reverse() : e.pts;
+      done.add(k >> 1);
+      line.push(...(line.length ? pts.slice(1) : pts));
+      k = partner.get(k ^ 1);
+    }
+    const [f, l] = [line[0], line[line.length - 1]];
+    lines.push(l[1] < f[1] || (l[1] === f[1] && l[0] < f[0]) ? line.reverse() : line); // oben beginnen
+  };
+  live.forEach((_, i) => { for (const s of [0, 1]) if (!done.has(i) && !partner.has(i * 2 + s)) chain(i, s); });
+  live.forEach((_, i) => { if (!done.has(i)) chain(i, 0); });
+  nodes.forEach((nd, id) => { if (!live.some(e => e.n.includes(id))) lines.push([[nd.x, nd.y]]); }); // einzelner Punkt
   return lines;
 }
 
@@ -139,7 +233,9 @@ export function toGlyph(it, pageXh) {
   if (!xh) return { ch, strokes: [], status: 'bad', why: 'Größe unbekannt' };
   const bw = g.x1 - g.x0 + 3, bh = g.y1 - g.y0 + 3, sub = new Uint8Array(bw * bh);
   for (const p of g.px) sub[((p / w | 0) - g.y0 + 1) * bw + (p % w) - g.x0 + 1] = mask[p];
-  const lines = trace(thin(sub, bw, bh), bw, bh);
+  // Stummel bis etwa 1,5 Strichbreiten gelten als Verdünnungs-Rest (Strichbreite ≈ Tintenpixel / Skelettpixel)
+  const sk = thin(sub, bw, bh), ink = sub.reduce((s, v) => s + v, 0), skel = sk.reduce((s, v) => s + v, 0) || 1;
+  const lines = trace(sk, bw, bh, Math.max(3, Math.round(1.5 * ink / skel)));
   let t = 0;
   // shortcut: fester Druck 0,5 statt aus der Strichdicke, reicht für digitale Stifte mit gleichmäßiger Breite
   const strokes = lines.map(l => {

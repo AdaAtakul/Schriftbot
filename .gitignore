@@ -5,3 +5,5 @@ ios/build/
 ios/Payload/
 ios/*.ipa
 /schriftbot-site.zip
+.wrangler/
+__pycache__/

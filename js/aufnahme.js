@@ -9,6 +9,7 @@ import { drawPage } from './render.js';
 import { current as writeSettings, options as writeOptions, inkColor } from './schreiben.js';
 import { previewText } from './textplan.js';
 import { ask, info } from './dialog.js';
+import { getWahl, variantBlass } from './startwahl.js';
 
 
 // Kästchen-Geometrie in x-Höhen: oben 2,5 über, unten 1,5 unter der Grundlinie.
@@ -76,6 +77,7 @@ export function initAufnahme(profile, onScaled = () => {}) {
     }
     const before = $('progress-text').textContent;
     showProgress();
+    fade();
     if (before.startsWith('Schnellstart') && quickDone() === LOWER.length)
       hintEl.textContent = 'Geschafft! Deine Schrift ist nutzbar – sieh sie dir unter „Schreiben“ an. Großbuchstaben nimmt sie so lange aus den Kleinbuchstaben.';
   }
@@ -152,7 +154,14 @@ export function initAufnahme(profile, onScaled = () => {}) {
       draw(box);
       return box;
     });
+    fade();
     drawPreview();
+  }
+
+  // Schnell-Installation: Variante 2 und 3 blass, bis jeder Kleinbuchstabe einmal da ist
+  function fade() {
+    const wahl = getWahl(), fertig = quickDone() === LOWER.length;
+    [...boxesEl.children].forEach((el, i) => el.classList.toggle('box-later', variantBlass(wahl, fertig, i)));
   }
 
   function button(text, onClick, icon) {

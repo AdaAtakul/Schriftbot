@@ -68,6 +68,19 @@ await assert.rejects(G.generate({ system: 's', parts: [G.textPart('x')], json: t
 reply = () => ({ status: 200, body: { promptFeedback: { blockReason: 'SAFETY' } } });
 await assert.rejects(G.generate({ system: 's', parts: [G.textPart('x')] }), /Inhaltsfilter/);
 
+// Wenig Denken: ab Gemini 3 / „-latest“ thinkingLevel low, 2.x Flash Budget 0, 2.x Pro unverändert
+const cfg = m => G.withThinking({ generationConfig: { temperature: 1 } }, m).generationConfig.thinkingConfig;
+assert.deepEqual(cfg('gemini-flash-latest'), { thinkingLevel: 'low' });
+assert.deepEqual(cfg('gemini-2.5-flash'), { thinkingBudget: 0 });
+assert.equal(cfg('gemini-2.5-pro'), undefined);
+// Lehnt das Modell die Einstellung ab (400), kommt ein zweiter Versuch ohne sie
+calls.length = 0;
+let n = 0;
+reply = () => (n++ ? answer('ohne Denken') : { status: 400, body: { error: { message: 'thinking_level is not supported' } } });
+assert.equal(await G.generate({ system: 's', parts: [G.textPart('x')] }), 'ohne Denken');
+assert.ok(JSON.parse(calls[0].init.body).generationConfig.thinkingConfig);
+assert.equal(JSON.parse(calls[1].init.body).generationConfig.thinkingConfig, undefined);
+
 G.forgetKey();
 assert.ok(!G.hasKey());
 console.log('OK – Gemini');

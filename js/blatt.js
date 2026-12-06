@@ -168,15 +168,25 @@ export function fieldFromBlock(block, img, dpmm) {
 
 const MIN_X = 1.4; // kleinste Schrift beim Einpassen (x-Höhe in mm)
 
+// Feld auf einer Schreiblinie l ({ x, y, w } in mm): base = Abstand der Linie von der Oberkante. layoutField hält
+// die Grundlinie dort fest, auch wenn die Schrift verkleinert wird (sonst rutscht sie nach oben in den Aufgabentext).
+export const LINE_TOP = 2, LINE_H = 3.2; // in x-Höhen
+export function lineField(l, xh, pageW) {
+  const y = Math.max(0, l.y - LINE_TOP * xh);
+  return { x: l.x, y, w: Math.min(l.w, pageW - l.x), h: LINE_H * xh, base: l.y - y };
+}
+
 // Handschrift für ein Feld setzen. o: Layout-Optionen aus dem Schreiben-Tab (Schriftgröße, Zeilenabstand, Unordnung …).
 // Mit field.auto wird die Schrift so weit verkleinert (nie vergrößert), bis der Text ins Feld passt.
 // Ergebnis: { items (mm auf der Seite), missing, xHeight, overflow }
 export function layoutField(field, profile, o, seed = 1) {
   const ratio = o.lineHeight / o.xHeight;
+  // layout setzt die erste Grundlinie 2 x-Höhen unter die Oberkante; Linienfelder schieben sie auf field.base
+  const shift = xh => (field.base > 0 ? field.base - 2 * xh : 0);
   const run = xh => {
     const opt = {
       ...o, xHeight: xh, lineHeight: xh * ratio, margin: 0, ruled: false,
-      pageW: field.w, pageH: field.h - xh, // Platz für Unterlängen der letzten Zeile
+      pageW: field.w, pageH: field.h - xh - shift(xh), // Platz für Unterlängen der letzten Zeile
     };
     const r = layout(field.text || '', profile, opt, seed);
     return { r, xh, fits: r.pages.length === 1 };
@@ -193,7 +203,8 @@ export function layoutField(field, profile, o, seed = 1) {
     }
     best = found || run(MIN_X);
   }
-  const items = best.r.pages[0].items.map(it => ({ ...it, x: it.x + field.x, y: it.y + field.y }));
+  const dy = field.y + shift(best.xh);
+  const items = best.r.pages[0].items.map(it => ({ ...it, x: it.x + field.x, y: it.y + dy }));
   return { items, missing: best.r.missing, xHeight: best.xh, overflow: !best.fits };
 }
 
@@ -290,16 +301,16 @@ export function findLines(img, dpmm) {
 
 // Antworten der KI zu nummerierten Antwortlinien → Einträge für aiFields.
 // answer: { antworten: [{ nr, text }], weitere: [{ page, box_2d, text }] } (oder nur die Liste der antworten),
-// marks: [{ page (ab 0), x, y, w }] in mm, Nummer = Index + 1; pages: [{ w, h }] in mm.
+// marks: [{ page (ab 0), x, y, w }] in mm, Nummer = Index + 1; pages: [{ w, h }] in mm; xh: Schriftgröße (x-Höhe).
 // Leere Antwort = keine Antwortstelle (z. B. Trennlinie) → kein Feld.
-export function markItems(answer, marks, pages) {
+export function markItems(answer, marks, pages, xh = 3) {
   const list = Array.isArray(answer) ? answer : answer?.antworten || [];
   const out = [];
   for (const a of list) {
     const m = marks[Math.round(Number(a?.nr)) - 1], text = cleanAnswerText(a?.text);
     if (!m || !text) continue;
-    const pg = pages[m.page], n = v => Math.round(v * 1000);
-    out.push({ page: m.page + 1, box_2d: [n((m.y - 0.5) / pg.h), n(m.x / pg.w), n((m.y + 0.5) / pg.h), n((m.x + m.w) / pg.w)], text });
+    // Feld genau wie beim Antippen einer Linie: Grundlinie auf der Linie
+    out.push({ page: m.page + 1, field: lineField(m, xh, pages[m.page].w), text });
   }
   return [...out, ...(Array.isArray(answer?.weitere) ? answer.weitere : [])];
 }
@@ -320,12 +331,16 @@ export function aiFields(items, pages, existing = []) {
   for (const it of list) {
     const pi = Math.round(Number(it?.page ?? base)) - base, pg = pages[pi], b = Array.isArray(it?.box_2d) ? it.box_2d.map(Number) : null;
     const text = cleanAnswerText(it?.text);
-    if (!pg || !b || b.length !== 4 || !b.every(Number.isFinite)) continue;
-    const [y0, x0, y1, x1] = b.map(v => Math.min(1000, Math.max(0, v)) / 1000);
-    const flat = (y1 - y0) * pg.h < 9;
-    let x = x0 * pg.w, w = (x1 - x0) * pg.w, yb = (flat ? (y0 + y1) / 2 : y1) * pg.h + (flat ? 1 : 0), h = flat ? 9 : (y1 - y0) * pg.h;
-    if (w < 12) w = Math.min(60, pg.w - x);
-    const f = { page: pi, x, y: Math.max(0, yb - h), w, h: Math.min(h, yb) };
+    let f;
+    if (pg && it?.field) f = { page: pi, ...it.field }; // aus markItems: Linienfeld, schon in mm
+    else {
+      if (!pg || !b || b.length !== 4 || !b.every(Number.isFinite)) continue;
+      const [y0, x0, y1, x1] = b.map(v => Math.min(1000, Math.max(0, v)) / 1000);
+      const flat = (y1 - y0) * pg.h < 9;
+      let x = x0 * pg.w, w = (x1 - x0) * pg.w, yb = (flat ? (y0 + y1) / 2 : y1) * pg.h + (flat ? 1 : 0), h = flat ? 9 : (y1 - y0) * pg.h;
+      if (w < 12) w = Math.min(60, pg.w - x);
+      f = { page: pi, x, y: Math.max(0, yb - h), w, h: Math.min(h, yb) };
+    }
     if (f.w <= 0 || f.h <= 0) continue;
     // Liegt hier schon ein leeres Feld (z. B. von einem früheren Versuch), bekommt es die Antwort; sonst bleibt das vorhandene Feld
     const hit = existing.find(e => e.page === pi && overlap(e, f));

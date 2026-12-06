@@ -10,6 +10,7 @@ import { buildGoodnotes } from './goodnotes.js';
 import { PAPER_KINDS, PAPER_COLORS, paperLines } from './paper.js';
 import { PRESETS, DEFAULT_STYLE, START_LOOK, styleValues, isModified, withStyleValue, migrateStyle, hueColor } from './stil.js';
 import { ask, info } from './dialog.js';
+import { ersetzeFehlende } from './einfuegen.js';
 import { isDemo } from './demo.js';
 
 // Papier wie in GoodNotes (Maße in js/paper.js); Zeilen stehen genau auf Linien, Karos bzw. Punktreihen.
@@ -88,6 +89,17 @@ const TEMPLATES = {
 export function initSchreiben(profile, onProfileChanged = () => {}) {
   const $ = id => document.getElementById(id);
   const input = $('text-input'), pagesEl = $('pages'), statusEl = $('schreiben-status');
+  // Fehlende Zeichen: erkennen (rot, Hinweis), dann auf Knopfdruck mit Vorschlag ersetzen
+  const fixBtn = $('fix-missing');
+  let missingNow = [];
+  fixBtn.addEventListener('click', async () => {
+    const { text, changes } = ersetzeFehlende(input.value, missingNow);
+    if (!changes.length) return;
+    const list = changes.map(c => `${c.von}  →  ${c.nach || '(entfernen)'}   (${c.anzahl}×)`).join('\n');
+    if (!await ask(`Diese Zeichen fehlen in deiner Schrift. Vorschlag:\n\n${list}`, { title: 'Fehlende Zeichen ersetzen', ok: 'Ersetzen', cancel: 'Abbrechen' })) return;
+    keepPrevious('Vorherigen Text wiederherstellen');
+    setText(text);
+  });
   input.value = getSettings().text || '';
   let seed = getSettings().seed || 1;
 
@@ -179,10 +191,15 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
     pop.hidden = !open;
     b.setAttribute('aria-expanded', String(open));
     if (open) {
-      // unter dem Knopf ausrichten, aber nicht über den Rand der Bühne hinaus
-      const wrap = pop.parentElement.getBoundingClientRect(), r = b.getBoundingClientRect();
-      const left = Math.max(8, Math.min(r.left - wrap.left + r.width / 2 - pop.offsetWidth / 2, wrap.width - pop.offsetWidth - 8));
-      pop.style.left = left + 'px';
+      // neben der Seitenleiste auf Höhe der Zeile (position: fixed, sonst schneidet die Leiste es ab);
+      // auf schmalen Bildschirmen klappt es per CSS direkt unter den Zeilen auf und ignoriert top/left
+      const place = () => {
+        const side = b.closest('.panel').getBoundingClientRect(), r = b.getBoundingClientRect();
+        pop.style.left = side.right + 12 + 'px';
+        pop.style.top = Math.max(8, Math.min(r.top, innerHeight - 8 - pop.offsetHeight)) + 'px';
+      };
+      place();
+      requestAnimationFrame(place); // die Schriftauswahl füllt sich erst beim Öffnen und wird dann höher
     }
   });
   document.addEventListener('click', e => { if (!e.target.closest('.pop, .lookbar [data-pop]')) closePops(); });
@@ -286,6 +303,9 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
     $('style-out').textContent = PRESETS[styleKey].label;
     styleRange.setAttribute('aria-valuetext', PRESETS[styleKey].label);
     for (const b of penEl.children) b.setAttribute('aria-checked', b.dataset.pen === options(s).pen);
+    // Gewählte Werte in den Zeilen der Seitenleiste
+    $('paper-val').textContent = `${PAPERS[options(s).paper].label}, ${PAPER_COLORS[options(s).paperColor].label.toLowerCase()}`;
+    $('pen-val').textContent = `${PENS[options(s).pen].label}, ${s.ink === 'eigen' ? 'eigene Farbe' : (INKS[s.ink] || INKS.schwarz).label.split(' (')[0].toLowerCase()}`;
     $('style-desc').textContent = PRESETS[styleKey].desc;
     const modified = isModified(s);
     $('style-reset').hidden = !modified;
@@ -386,6 +406,8 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
     statusEl.textContent = notes.join(' · ');
     $('write-empty').hidden = progress(profile).done > 0;
     statusEl.classList.toggle('warn', shown.length > 0 && !noGlyphs);
+    fixBtn.hidden = !(shown.length && !noGlyphs);
+    missingNow = shown;
     updatePageInfo();
   }
 
@@ -583,7 +605,7 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
     b.type = 'button';
     b.className = 'tpl-chip';
     b.textContent = name;
-    b.addEventListener('click', () => insertText(text));
+    b.addEventListener('click', () => { insertText(text); tplEl.closest('details').open = false; });
     tplEl.append(b);
   }
 

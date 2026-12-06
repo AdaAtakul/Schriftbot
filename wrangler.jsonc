@@ -3,5 +3,12 @@
   // Der Name muss zum Worker im Cloudflare-Dashboard passen.
   "name": "deineschrift",
   "compatibility_date": "2026-11-01",
-  "assets": { "directory": "./" }
+  "main": "analytics/worker.mjs",
+  "assets": { "directory": "./", "binding": "ASSETS", "run_worker_first": true },
+  // Analyse-Datenbank (D1). Anlegen: wrangler d1 create deineschrift-analytics
+  "d1_databases": [
+    { "binding": "DB", "database_name": "deineschrift-analytics", "database_id": "c93cb1f8-6fe7-492e-bba7-49e50f61e8d7" }
+  ],
+  // Löscht Daten älter als 90 Tage, täglich um 03:17 UTC.
+  "triggers": { "crons": ["17 3 * * *"] }
 }

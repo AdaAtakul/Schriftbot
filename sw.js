@@ -1,5 +1,5 @@
 // Bei jeder Änderung an den Dateien VERSION hochzählen, sonst sieht das iPad die alte Version.
-const VERSION = 'v70';
+const VERSION = 'v80';
 const CACHE = 'handschrift-' + VERSION;
 const FILES = [
   './',
@@ -9,6 +9,8 @@ const FILES = [
   'js/blatt.js',
   'js/blattui.js',
   'js/pdfimport.js',
+  'js/polyfill.js',
+  'js/pdfworker.js',
   'js/paper.js',
   'js/stil.js',
   'js/profilwahl.js',
@@ -43,6 +45,7 @@ const FILES = [
   'js/profil.js',
   'js/profile.js',
   'js/storage.js',
+  'js/startwahl.js',
   'vendor/perfect-freehand.mjs',
   'vendor/jspdf.umd.min.js',
   'manifest.webmanifest',

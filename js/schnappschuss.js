@@ -2,9 +2,10 @@
 // Schrift, Stil, Papier, Tinte, Stift und Feineinstellungen kommen aus derselben Leiste wie in „Schreiben“
 // (sie wandert in diesen Reiter, app.js). Dazu kommen Hintergrund, Linienfarbe, Zuschnitt und der JPG-Export.
 import { current, options, inkColor } from './schreiben.js';
+import { setSetting } from './storage.js';
 import { layout } from './layout.js';
 import { drawPage } from './render.js';
-import { paperShapes } from './paper.js';
+import { paperShapes, paperLines, HEFT } from './paper.js';
 import { homography, project, rng } from './foto-math.js';
 
 const BASE = 'schnappschuss/fotos/';
@@ -17,6 +18,23 @@ const S = 3;                                     // Supersampling je Achse: S×S
 const LINIE_DICK = 0.5;                          // mm, sonst werden Linien beim Einpassen gestrichelt
 
 const $ = id => document.getElementById(id);
+
+// Das Schulheft-Blatt ist kein Foto, sondern wird nach dem Vorbild gezeichnet (scharf in jeder Größe):
+// hellgraues Papier, Linien im Abstand HEFT.step, links und rechts je eine dunklere Randlinie, oben die freie Kopfzeile.
+const HEFT_ID = 'heft';
+function heftBlatt(pxProMm) {
+  const c = document.createElement('canvas');
+  c.width = Math.round(SHEET.w * pxProMm); c.height = Math.round(SHEET.h * pxProMm);
+  const ctx = c.getContext('2d');
+  ctx.scale(pxProMm, pxProMm);
+  ctx.fillStyle = '#f6f6f6'; ctx.fillRect(0, 0, SHEET.w, SHEET.h);
+  const dick = Math.max(0.2, 1.2 / pxProMm);
+  ctx.fillStyle = '#d1d1d1';
+  for (let y = HEFT.first; y < SHEET.h - 4; y += HEFT.step) ctx.fillRect(0, y - dick / 2, SHEET.w, dick);
+  ctx.fillStyle = '#9e9e9e';
+  for (const x of [HEFT.left, HEFT.right]) ctx.fillRect(x - dick / 2, 0, dick, SHEET.h);
+  return c;
+}
 
 // Eine Ebene (Striche oder Linien) in ihrer Farbe auf die A4-Fläche zeichnen
 function ebene(zeichnen) {
@@ -69,8 +87,8 @@ function legen(d, W, toSheet, box, ebeneData) {
 }
 
 // Ebenen perspektivisch auf das Blatt legen, dann Licht, Farbstich und Rauschen über das ganze Foto
-function zusammensetzen(img, quad, schichten, seedValue) {
-  const W = img.naturalWidth, H = img.naturalHeight;
+function zusammensetzen(img, quad, schichten, seedValue, flach) {
+  const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
   const out = document.createElement('canvas');
   out.width = W; out.height = H;
   const ctx = out.getContext('2d', { willReadFrequently: true });
@@ -89,11 +107,14 @@ function zusammensetzen(img, quad, schichten, seedValue) {
   const r = rng(seedValue), cx = W / 2, cy = H / 2, rmax2 = cx * cx + cy * cy;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = (y * W + x) * 4;
-    const shade = 1 - 0.12 * (((x - cx) ** 2 + (y - cy) ** 2) / rmax2);
+    let shade = 1 - 0.12 * (((x - cx) ** 2 + (y - cy) ** 2) / rmax2);
+    // Flaches Blatt: Licht von links oben und ein weicher Schatten am Rand, sonst wirkt es wie eine Vorlage
+    if (flach) shade = 1.03 - 0.05 * (x / W + y / H) / 2 - 0.04 * (((x - cx) ** 2 + (y - cy) ** 2) / rmax2) - 0.06 * (1 - Math.min(1, Math.min(x, W - x, y, H - y) / (0.03 * W)));
     const n = (r() - 0.5) * 14;
+    const warm = flach ? 0.99 : 0.95; // das flache Blatt bleibt fast neutral grau
     d[i] = d[i] * shade * 1.02 + n;
     d[i + 1] = d[i + 1] * shade + n;
-    d[i + 2] = d[i + 2] * shade * 0.95 + n;
+    d[i + 2] = d[i + 2] * shade * warm + n;
   }
   ctx.putImageData(px, 0, 0);
   return out;
@@ -110,8 +131,10 @@ export function initSchnappschuss(profile, schreiben) {
   let quads = null, fotoId = null, job = 0, timer = null, letztes = null, gestartet = false, veraltet = true;
   let zuschnitt = { x0: 0, y0: 0, x1: 1, y1: 1 };
   const images = new Map();
+  let heftCanvas = null, fotoIds = [];
 
   function bild(id) {
+    if (id === HEFT_ID) return Promise.resolve(heftCanvas ??= heftBlatt(7.5));
     if (!images.has(id)) images.set(id, new Promise((ok, fail) => {
       const img = new Image();
       img.onload = () => ok(img);
@@ -131,15 +154,17 @@ export function initSchnappschuss(profile, schreiben) {
       const img = await bild(fotoId);
       if (mein !== job) return;
       if (!profile.glyphs) { el.hinweis.textContent = 'Die Schrift wird noch geladen …'; el.bildbox.classList.remove('laedt'); return; }
-      const s = current(), o = options(s), seed = schreiben.getSeed();
+      const s = current(), seed = schreiben.getSeed(), heft = fotoId === HEFT_ID;
+      // Auf dem Schulheft stehen die Zeilen immer auf den Linien des Blatts, zwischen den Randlinien
+      const o = heft ? { ...options(s), paper: 'schulheft', ...paperLines('schulheft'), margin: Math.min(+s.margin, 12) } : options(s);
       const text = el.text.value.trim() ? el.text.value : SAMPLE;
       const res = layout(text, profile, o, seed);
       const page = res.pages[0];
       if (!page) { el.hinweis.textContent = 'Kein Text zum Anzeigen.'; el.laden.disabled = true; el.bildbox.classList.remove('laedt'); return; }
       const schichten = [];
-      if (o.paper !== 'blanko') schichten.push(linienEbene(o.paper, el.farbe.value));
+      if (!heft && o.paper !== 'blanko') schichten.push(linienEbene(o.paper, el.farbe.value));
       schichten.push(ebene(ctx => drawPage(ctx, page, inkColor(s), o.penSize, o.pen)));
-      letztes = zusammensetzen(img, quads[fotoId], schichten, seed);
+      letztes = zusammensetzen(img, quads[fotoId], schichten, seed, heft);
       zeigeVorschau();
       if (mein === job) zeigeNeu();
       el.laden.disabled = false;
@@ -244,13 +269,18 @@ export function initSchnappschuss(profile, schreiben) {
   // Hintergrund: Auswahl im Menü der Leiste, die Vorschau im Knopf zeigt das gewählte Foto
   // Standard-Zuschnitt: das Blatt mit einem schmalen Rand, der Hintergrund bleibt nur angedeutet
   const RAND = 0.015;
-  async function fotoWaehlen(id) {
+  let heftThumb = null;
+  const thumbSrc = id => id === HEFT_ID ? (heftThumb ??= heftBlatt(1).toDataURL('image/png')) : `${BASE}foto-${id}.jpg`;
+  async function fotoWaehlen(id, vonNutzer = false) {
     fotoId = id;
-    el.thumb.src = `${BASE}foto-${id}.jpg`;
-    for (const b of el.fotos.children) b.setAttribute('aria-pressed', String(+b.dataset.id === id));
+    // Wer das Schulheft anklickt, bekommt auch das Papier „Schulheft“ (Menü und Blatt zeigen dasselbe); der Start ändert nichts
+    if (vonNutzer && id === HEFT_ID && current().paper !== 'schulheft') { setSetting('paper', 'schulheft'); schreiben.sync(); }
+    el.thumb.src = thumbSrc(id);
+    for (const b of el.fotos.children) b.setAttribute('aria-pressed', String(b.dataset.id === String(id)));
     const img = await bild(id);
     if (fotoId !== id) return; // inzwischen ein anderes Foto gewählt
-    const xs = quads[id].map(p => p[0] / img.naturalWidth), ys = quads[id].map(p => p[1] / img.naturalHeight);
+    const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+    const xs = quads[id].map(p => p[0] / iw), ys = quads[id].map(p => p[1] / ih);
     zuschnitt = {
       x0: Math.max(0, Math.min(...xs) - RAND), x1: Math.min(1, Math.max(...xs) + RAND),
       y0: Math.max(0, Math.min(...ys) - RAND), y1: Math.min(1, Math.max(...ys) + RAND),
@@ -266,11 +296,11 @@ export function initSchnappschuss(profile, schreiben) {
       b.className = 'snap-thumb';
       b.dataset.id = id;
       const img = document.createElement('img');
-      img.src = `${BASE}foto-${id}.jpg`;
-      img.alt = `Hintergrund ${n + 1}`;
+      img.src = thumbSrc(id);
+      img.alt = id === HEFT_ID ? 'Hintergrund Schulheft' : `Hintergrund ${n}`;
       img.loading = 'lazy';
       b.append(img);
-      b.addEventListener('click', () => fotoWaehlen(id));
+      b.addEventListener('click', () => fotoWaehlen(id, true));
       return b;
     }));
   }
@@ -285,13 +315,21 @@ export function initSchnappschuss(profile, schreiben) {
       return;
     }
     const ids = Object.keys(quads).map(Number);
+    fotoIds = ids;
+    const heft = await bild(HEFT_ID);
+    quads[HEFT_ID] = [[0, 0], [heft.width, 0], [heft.width, heft.height], [0, heft.height]];
+    ids.unshift(HEFT_ID);
     fotosZeigen(ids);
     rahmenZeigen();
     fotoWaehlen(ids[0]);
   }
 
   // Jede Änderung in der Leiste (Stil, Tinte, Stift, Papier, Regler) zeichnet neu, ebenso „Neu mischen“
-  window.addEventListener('setting-changed', render);
+  window.addEventListener('setting-changed', e => {
+    // Anderes Papier gewählt, während das Schulheft-Blatt steht: auf das erste Foto wechseln, die Linien kommen dann aus dem Papier
+    if (e.detail === 'paper' && fotoId === HEFT_ID && current().paper !== 'schulheft' && fotoIds.length) fotoWaehlen(fotoIds[0]);
+    else render();
+  });
   $('reroll').addEventListener('click', render); // nach dem Handler von „Schreiben“, der den Zufall neu setzt
   el.farbe.addEventListener('change', render);
   el.text.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(render, 300); });

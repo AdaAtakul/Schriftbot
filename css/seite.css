@@ -1,13 +1,13 @@
 /* Textseiten (Anleitung, Datenschutz): gleiche Farben wie die App, gut lesbar. */
-/* Farben wie die App („Petrol“); dunkel nur, wenn in der App der Schalter auf Dunkel steht */
+/* Farben wie die App (Schwarz-Weiß, warm-grauer Grund); dunkel nur, wenn in der App der Schalter auf Dunkel steht */
 :root {
-  --bg: #f3f6f7; --panel: #ffffff; --surface: #ffffff; --border: rgba(23, 33, 38, 0.14);
-  --ink: #172126; --muted: #53646d; --accent: #0b6464; --accent-fill: #0e6b6b; --accent-grad: var(--accent-fill); --on-accent: #ffffff;
+  --bg: #f6f6f4; --panel: #ffffff; --surface: #ffffff; --border: rgba(25, 25, 25, 0.12);
+  --ink: #191919; --muted: #6b6b68; --accent: #191919; --accent-fill: #191919; --accent-grad: var(--accent-fill); --on-accent: #ffffff;
   color-scheme: light;
 }
 :root[data-theme="dark"] {
-  --bg: #1a1f22; --panel: #23292c; --surface: #23292c; --border: rgba(233, 238, 240, 0.14); --ink: #e9eef0; --muted: #a2b1b8;
-  --accent: #5cc2bb; --accent-fill: #5cc2bb; --on-accent: #0b1a1a; color-scheme: dark;
+  --bg: #191919; --panel: #202020; --surface: #202020; --border: rgba(235, 235, 234, 0.14); --ink: #ebebea; --muted: #a3a3a0;
+  --accent: #ebebea; --accent-fill: #ebebea; --on-accent: #191919; color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -35,6 +35,10 @@ h3 { font-size: 20px; margin: 28px 0 8px; }
 p, li { color: var(--ink); }
 .lead { font-size: 20px; color: var(--muted); }
 .stand { font-size: 15px; color: var(--muted); }
+/* Beispielbild (echte Ausgabe der App) unter der Einleitung */
+.beispiel { margin: 24px 0 8px; }
+.beispiel img { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--border); background: #fff; }
+.beispiel figcaption { margin-top: 8px; font-size: 15px; color: var(--muted); }
 .kasten { padding: 16px 20px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
 ol.schritte { padding-left: 0; list-style: none; counter-reset: s; display: grid; gap: 12px; }
 ol.schritte > li { counter-increment: s; position: relative; padding: 14px 16px 14px 60px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
@@ -56,7 +60,9 @@ code { font-size: 0.9em; padding: 1px 5px; border-radius: 6px; background: var(-
 .ad-slot:not([hidden]) { display: block; max-width: 728px; min-height: 100px; margin: 32px auto; }
 
 /* Logo in echter Handschrift */
-.logo-hw { height: 28px; width: 158px; color: var(--accent, #0b6464); }
+.logo { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 650; font-size: 1rem; letter-spacing: -0.01em; text-decoration: none; }
+.logo-mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--ink); color: var(--panel); }
+.logo-mark svg { width: 22px; height: 22px; }
 
 /* Kurz gesagt: Antwort in Stichpunkten oben auf Themenseiten (für Leser und KI-Antworten) */
 .kurz { margin: 20px 0 8px; padding: 14px 18px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }

@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>DeineSchrift Analyse</title>
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--ink:#1d1d1b;--mute:#6b6b66;--line:#e2dfd7;--acc:#2f6f5e;}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#171816;--card:#20221f;--ink:#ecebe6;--mute:#a3a39c;--line:#34362f;--acc:#6fbfa6;}}
+:root[data-theme="dark"]{--bg:#171816;--card:#20221f;--ink:#ecebe6;--mute:#a3a39c;--line:#34362f;--acc:#6fbfa6;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif;padding:16px}
+h1{font-size:20px;margin:0 0 12px}h2{font-size:15px;margin:0 0 8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+input,select,button{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button{background:var(--acc);color:#fff;border-color:var(--acc);cursor:pointer}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+.kpi{font-size:28px;font-weight:700}.lbl,.msg{color:var(--mute);font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td{padding:5px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}td:last-child{text-align:right;white-space:nowrap}
+.days{display:flex;align-items:flex-end;gap:3px;height:120px}.days div{flex:1;background:var(--acc);border-radius:3px 3px 0 0;min-height:2px}
+canvas{width:100%;height:auto;border-radius:8px;background:#f3efe6;display:block}
+</style>
+</head>
+<body>
+<h1>DeineSchrift Analyse</h1>
+<div class="row">
+  <input id="tok" type="password" placeholder="Admin-Token" autocomplete="off">
+  <select id="days">
+    <option value="7">7 Tage</option>
+    <option value="30" selected>30 Tage</option>
+    <option value="90">90 Tage</option>
+  </select>
+  <button id="load" type="button">Laden</button>
+  <span id="status" class="msg"></span>
+</div>
+
+<div class="grid">
+  <div class="card"><div class="lbl">Gerade auf der Seite (letzte 5 Min)</div><div class="kpi" id="live">–</div></div>
+  <div class="card"><div class="lbl">Besucher im Zeitraum</div><div class="kpi" id="vis">–</div><div class="lbl" id="pvs"></div></div>
+  <div class="card"><div class="lbl">Zustimmungsquote</div><div class="kpi" id="cons">–</div></div>
+</div>
+
+<div class="grid" style="margin-top:12px">
+  <div class="card"><h2>Seitenaufrufe pro Tag</h2><div class="days" id="daily"></div></div>
+  <div class="card"><h2>Länder</h2><table id="countries"></table></div>
+  <div class="card"><h2>Seiten</h2><table id="pages"></table></div>
+  <div class="card"><h2>Herkunft</h2><table id="refs"></table></div>
+  <div class="card"><h2>Geräte</h2><table id="devices"></table></div>
+  <div class="card">
+    <h2>Klick-Heatmap</h2>
+    <div class="row" style="margin:0 0 8px">
+      <input id="hpath" value="/" style="flex:1;min-width:0">
+      <select id="hdev">
+        <option value="">alle</option>
+        <option value="desktop">Desktop</option>
+        <option value="mobile">Mobil</option>
+        <option value="tablet">Tablet</option>
+      </select>
+      <button id="hload" type="button">Zeigen</button>
+    </div>
+    <canvas id="heat" width="600" height="400"></canvas>
+    <div class="msg">Nur von Zustimmenden, ohne Personenbezug. Die Höhe ist auf 400 px gestreckt.</div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const auth = () => ({ Authorization: 'Bearer ' + $('tok').value });
+try { $('tok').value = sessionStorage.getItem('ds-admin-token') || ''; } catch (e) {}
+
+// Alle Texte über textContent, damit Seitenpfade aus den Daten nichts ausführen können.
+function fill(id, rows, label, value) {
+  const t = $(id);
+  t.replaceChildren();
+  if (!rows.length) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.textContent = 'keine Daten';
+    tr.append(td);
+    t.append(tr);
+    return;
+  }
+  for (const r of rows) {
+    const tr = document.createElement('tr');
+    const a = document.createElement('td');
+    a.textContent = r[label] ?? 'unbekannt';
+    const b = document.createElement('td');
+    b.textContent = r[value];
+    tr.append(a, b);
+    t.append(tr);
+  }
+}
+
+async function load() {
+  $('status').textContent = '';
+  const days = $('days').value;
+  const res = await fetch('/api/stats?days=' + days, { headers: auth() });
+  if (!res.ok) {
+    $('status').textContent = res.status === 401 ? 'Token falsch oder nicht gesetzt.' : 'Fehler ' + res.status;
+    return;
+  }
+  const d = await res.json();
+  try { sessionStorage.setItem('ds-admin-token', $('tok').value); } catch (e) {}
+
+  $('live').textContent = d.live.visitors ?? 0;
+  $('vis').textContent = d.totals.visitors ?? 0;
+  $('pvs').textContent = (d.totals.pageviews ?? 0) + ' Seitenaufrufe';
+
+  const yes = (d.consent.find((c) => c.val === 'yes') || { n: 0 }).n;
+  const no = (d.consent.find((c) => c.val === 'no') || { n: 0 }).n;
+  $('cons').textContent = yes + no ? Math.round((100 * yes) / (yes + no)) + ' %' : '–';
+
+  const max = Math.max(1, ...d.daily.map((x) => x.pageviews));
+  $('daily').replaceChildren(...d.daily.map((x) => {
+    const bar = document.createElement('div');
+    bar.style.height = (x.pageviews / max) * 100 + '%';
+    bar.title = x.day + ': ' + x.pageviews;
+    return bar;
+  }));
+
+  fill('countries', d.countries, 'country', 'n');
+  fill('pages', d.pages, 'path', 'n');
+  fill('refs', d.refs, 'ref', 'n');
+  fill('devices', d.devices, 'device', 'n');
+}
+
+async function heat() {
+  const q = new URLSearchParams({ heat: $('hpath').value, device: $('hdev').value, days: $('days').value });
+  const res = await fetch('/api/stats?' + q, { headers: auth() });
+  if (!res.ok) { $('status').textContent = 'Heatmap: Fehler ' + res.status; return; }
+  const { points } = await res.json();
+  const c = $('heat');
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height);
+  g.fillStyle = 'rgba(200, 60, 40, 0.18)';
+  for (const p of points) {
+    g.beginPath();
+    g.arc((p.x / 100) * c.width, (p.y / 100) * c.height, 12, 0, Math.PI * 2);
+    g.fill();
+  }
+  $('status').textContent = points.length + ' Klicks';
+}
+
+$('load').onclick = load;
+$('days').onchange = load;
+$('hload').onclick = heat;
+</script>
+</body>
+</html>

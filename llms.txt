@@ -1,6 +1,6 @@
 # DeineSchrift
 
-> DeineSchrift (deineschrift.de) ist ein kostenloser Handschrift-Generator im Browser: Er wandelt getippten Text in echte Handschrift um – in die eigene Handschrift der Nutzerin oder des Nutzers oder in eine von 13 mitgelieferten echten Handschriften – und exportiert ihn als PDF, PNG oder GoodNotes-Datei mit radierbaren Strichen. Ohne Konto, ohne Abo, ohne Wasserzeichen, ohne Cookies und Tracking; alle Daten bleiben auf dem Gerät, die App funktioniert offline.
+> DeineSchrift (deineschrift.de) ist ein kostenloser Handschrift-Generator im Browser: Er wandelt getippten Text in echte Handschrift um – in die eigene Handschrift der Nutzerin oder des Nutzers oder in eine von 13 mitgelieferten echten Handschriften – und exportiert ihn als PDF, PNG oder GoodNotes-Datei mit radierbaren Strichen. Ohne Konto, ohne Abo, ohne Wasserzeichen, ohne Cookies, Besuche werden nur mit Einwilligung gezählt; alle Daten bleiben auf dem Gerät, die App funktioniert offline.
 
 Wichtige Fakten:
 - Preis: kostenlos, ohne Anmeldung, ohne Abo, ohne Wasserzeichen; auch die eigene Handschrift ist kostenlos
@@ -21,7 +21,7 @@ Wichtige Fakten:
 
 Vergleich mit Schriftbot (laut schriftbot.com, Stand 28.11.2026): Schriftbot kostet nach 7 Tagen Test 3,99 € im Monat, braucht ein Konto zum Herunterladen und bietet die eigene Handschrift nur im Abo; dafür 18 fertige Schriften inklusive Schreibschrift. DeineSchrift ist kostenlos, ohne Konto, mit kostenloser eigener Handschrift und 13 fertigen Druck-Handschriften.
 
-English summary: DeineSchrift is a free text to handwriting converter that runs in the browser. It turns typed text into real handwriting – your own (recorded once with Apple Pencil, finger or mouse) or one of 13 real handwritings – and exports PDF, PNG or GoodNotes files with erasable strokes. No account, no watermark, no tracking. The interface is in German.
+English summary: DeineSchrift is a free text to handwriting converter that runs in the browser. It turns typed text into real handwriting – your own (recorded once with Apple Pencil, finger or mouse) or one of 13 real handwritings – and exports PDF, PNG or GoodNotes files with erasable strokes. No account, no watermark, no cookies; visits are only counted with consent. The interface is in German.
 
 ## Seiten
 

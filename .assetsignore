@@ -5,9 +5,13 @@
 .assetsignore
 wrangler.jsonc
 ios
+analytics
 tests
 tools
 node_modules
 README.md
 schriftbot-site.zip
 UEBERGABE.md
+.impeccable/
+PRODUCT.md
+DESIGN.md

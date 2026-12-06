@@ -39,7 +39,7 @@ async function request(path, key, body, signal) {
     throw Object.assign(new Error('Keine Verbindung zu Google. Bist du online?'), { status: 0 });
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(errorText(res.status, data?.error?.message)), { status: res.status });
+  if (!res.ok) throw Object.assign(new Error(errorText(res.status, data?.error?.message)), { status: res.status, raw: data?.error?.message || '' });
   return data;
 }
 
@@ -61,6 +61,14 @@ export const textPart = text => ({ text });
 export const filePart = (mime, data) => ({ inline_data: { mime_type: mime, data } });
 export const partsBytes = parts => parts.reduce((n, p) => n + (p.inline_data ? p.inline_data.data.length * 0.75 : (p.text || '').length), 0);
 
+// Flash-Modelle denken sonst lange nach (ein Blatt brauchte ~1 Minute); für Schulaufgaben reicht wenig Denken.
+// Gemini 2.x: thinkingBudget 0 = aus (nur Flash); ab Gemini 3 und bei „-latest“: thinkingLevel low.
+export function withThinking(body, model) {
+  const old = /gemini-2\./.test(model);
+  if (old && !/flash/.test(model)) return body;
+  return { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: old ? { thinkingBudget: 0 } : { thinkingLevel: 'low' } } };
+}
+
 // Anfrage stellen; json: Antwort als JSON lesen. Gibt Text oder das gelesene JSON zurück.
 // schema: festes Antwortformat (Gemini responseSchema); signal: zum Abbrechen
 export async function generate({ system, parts, json = false, schema = null, temperature = 0.4, signal, onRetry }) {
@@ -72,8 +80,8 @@ export async function generate({ system, parts, json = false, schema = null, tem
     contents: [{ role: 'user', parts }],
     generationConfig: { temperature, ...(json || schema ? { responseMimeType: 'application/json' } : {}), ...(schema ? { responseSchema: schema } : {}) },
   };
-  let model = store.get(MODEL) || PREFER[0];
-  const call = mdl => request(`models/${mdl}:generateContent`, key, body, signal);
+  let model = store.get(MODEL) || PREFER[0], think = true;
+  const call = mdl => request(`models/${mdl}:generateContent`, key, think ? withThinking(body, mdl) : body, signal);
   const pause = ms => new Promise((ok, fail) => {
     const t = setTimeout(ok, ms);
     signal?.addEventListener('abort', () => { clearTimeout(t); fail(Object.assign(new Error('Abgebrochen.'), { status: -1, aborted: true })); });
@@ -86,6 +94,8 @@ export async function generate({ system, parts, json = false, schema = null, tem
       data = await call(model);
       break;
     } catch (err) {
+      // Modell kennt die Denk-Einstellung nicht: einmal ohne sie
+      if (think && err.status === 400 && /think/i.test(err.raw || '')) { think = false; attempt--; continue; }
       const busy = err.status >= 500;
       if (!busy && err.status !== 429 && err.status !== 404) throw err;
       if (busy && attempt < 2) { onRetry?.({ kind: 'busy', attempt: attempt + 1 }); await pause(RETRY_MS[attempt]); continue; }

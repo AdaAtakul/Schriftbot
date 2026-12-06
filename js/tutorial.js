@@ -1,4 +1,4 @@
-// Kurze Einführung beim ersten Öffnen; über den ?-Knopf jederzeit wieder aufrufbar.
+// Kurze Einführung beim ersten Öffnen; über das Menü „Mehr“ jederzeit wieder aufrufbar.
 // Jeder Schritt zeigt im Hintergrund den passenden Tab.
 const DONE_KEY = 'tutorial-gesehen';
 
@@ -57,7 +57,7 @@ const STEPS = demo => [
     view: 'schreiben',
     title: '1. Schreiben',
     art: traceArt,
-    text: 'Links tippst oder fügst du deinen Text ein, rechts erscheint er sofort in Handschrift. In der Leiste über der Seite wählst du eine Schrift, den Stil, Papier und Tinte. ' +
+    text: 'Links tippst oder fügst du deinen Text ein, rechts erscheint er sofort in Handschrift. Darunter wählst du Schrift, Papier, Stift und wie ordentlich es aussehen soll. ' +
       'Oben rechts unter „Exportieren“ sicherst du alles als GoodNotes-Datei, PDF oder Bild.',
   },
   {

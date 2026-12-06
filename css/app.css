@@ -1,90 +1,89 @@
-/* DeineSchrift – Papier & Tinte. Ruhige Werkzeug-Oberfläche nach Apples Human Interface Guidelines:
-   Systemschrift, Systemgrau, ein Akzent (Tintenblau), durchscheinende Leisten, Tippflächen ab 44 pt. */
-/* Farben „Petrol“: kühles Hellgrau als Schreibtisch, weiße Flächen, ein Akzent in Petrol.
-   Dunkel nur über den Schalter in der Kopfzeile (html[data-theme="dark"]), kein reines Schwarz. */
+/* DeineSchrift – ruhige Werkzeug-Oberfläche auf dem Niveau von GoodNotes und Notion:
+   Systemschrift, Schwarz-Weiß, warm-grauer Schreibtisch hinter dem Blatt, Tinte (#191919) als einzige Füllfarbe
+   für die eine Hauptaktion je Ansicht. Tippflächen ab 44 px. Dunkel nur über das Menü (html[data-theme="dark"]). */
 :root {
-  --bg: #f3f6f7;                         /* Grund hinter Karten (Profil, Aufnahme, Ausfüllen) */
-  --desk: #e8edf0;                       /* Schreibtisch hinter dem Papier */
+  --bg: #f6f6f4;                         /* Grund hinter Karten (Aufnahme, Ausfüllen) */
+  --desk: #f6f6f4;                       /* Schreibtisch hinter dem Papier */
   --panel: #ffffff;                      /* Kopfzeile, Seitenleisten, Menüs */
   --surface: #ffffff;
-  --surface-2: rgba(23, 33, 38, 0.07);   /* Füllung für graue Knöpfe */
-  --surface-3: rgba(23, 33, 38, 0.12);
+  --surface-2: rgba(25, 25, 25, 0.055);  /* Füllung für graue Knöpfe */
+  --surface-3: rgba(25, 25, 25, 0.1);
   --field: #ffffff;
-  --border: rgba(23, 33, 38, 0.12);
-  --border-strong: rgba(23, 33, 38, 0.22);
-  --ink: #172126;
-  --muted: #53646d;                      /* 5,9:1 auf Weiß */
-  --accent: #0b6464;                     /* Petrol: Text, Symbole (6,9:1 auf Weiß) */
-  --accent-fill: #0e6b6b;                /* gefüllte Knöpfe mit weißer Schrift (6,4:1) */
+  --border: rgba(25, 25, 25, 0.09);
+  --border-strong: rgba(25, 25, 25, 0.18);
+  --ink: #191919;
+  --muted: #6b6b68;                      /* 5,3:1 auf Weiß, 5:1 auf dem Schreibtisch */
+  --accent: #191919;                     /* Auswahl und Fokus in Tinte, keine Zweitfarbe */
+  --accent-fill: #191919;
   --accent-2: var(--accent);
   --accent-grad: var(--accent-fill);
-  --accent-soft: rgba(14, 107, 107, 0.11);
+  --accent-soft: rgba(25, 25, 25, 0.07);
   --on-accent: #ffffff;
   --ok: #1f7a35;
   --warn: #a34a00;
   --danger: #c8102e;
   --danger-fill: #c8102e;
-  --field-edge: #7f8c92;                 /* Rand von Eingabefeldern, mind. 3:1 */
-  --radius: 14px;
+  --field-edge: #8a8a86;                 /* Rand von Eingabefeldern, 3,5:1 */
+  --radius: 12px;
   --touch: 44px;
-  --strong: #172126;
-  --glass: rgba(255, 255, 255, 0.86);
-  --glass-2: rgba(255, 255, 255, 0.9);
-  --glass-3: rgba(255, 255, 255, 0.7);
-  --scrim: rgba(20, 30, 35, 0.35);
-  --placeholder: #7b898f;
+  --strong: #191919;
+  --glass: rgba(255, 255, 255, 0.94);
+  --glass-2: rgba(255, 255, 255, 0.96);
+  --glass-3: rgba(255, 255, 255, 0.8);
+  --scrim: rgba(25, 25, 25, 0.32);
+  --placeholder: #737370;                /* 4,7:1 auf Weiß */
   --danger-text: #b3001b;
-  --shadow-1: 0 1px 2px rgba(20, 40, 50, 0.08), 0 2px 8px rgba(20, 40, 50, 0.06);
-  --shadow-2: 0 10px 34px rgba(20, 40, 50, 0.16), 0 1px 3px rgba(20, 40, 50, 0.08);
-  --paper-shadow: 0 1px 2px rgba(20, 40, 50, 0.1), 0 14px 36px rgba(20, 40, 50, 0.14);
+  --shadow-1: 0 0 0 1px rgba(25, 25, 25, 0.06), 0 1px 3px rgba(25, 25, 25, 0.06);
+  --shadow-2: 0 0 0 1px rgba(25, 25, 25, 0.06), 0 12px 32px rgba(25, 25, 25, 0.12);
+  --paper-shadow: 0 0 0 1px rgba(25, 25, 25, 0.05), 0 2px 4px rgba(25, 25, 25, 0.04), 0 18px 40px rgba(25, 25, 25, 0.08);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);  /* wie Apples Federkurven */
-  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);  /* leichtes Überschwingen */
+  --ease-spring: cubic-bezier(0.2, 0, 0, 1);      /* Feder ohne Nachschwingen */
+  --ease-pop: cubic-bezier(0.2, 0, 0, 1);
   color-scheme: light;
 }
 :root[data-theme="dark"] {
-  --bg: #1a1f22;
-  --desk: #161a1c;
-  --panel: #23292c;
-  --surface: #23292c;
-  --surface-2: rgba(233, 238, 240, 0.08);
-  --surface-3: rgba(233, 238, 240, 0.14);
-  --field: #2c3337;
-  --border: rgba(233, 238, 240, 0.1);
-  --border-strong: rgba(233, 238, 240, 0.2);
-  --ink: #e9eef0;
-  --muted: #a2b1b8;
-  --accent: #5cc2bb;
-  --accent-fill: #5cc2bb;
-  --accent-soft: rgba(92, 194, 187, 0.16);
-  --on-accent: #0b1a1a;
+  --bg: #191919;
+  --desk: #141414;
+  --panel: #202020;
+  --surface: #202020;
+  --surface-2: rgba(235, 235, 234, 0.07);
+  --surface-3: rgba(235, 235, 234, 0.13);
+  --field: #262626;
+  --border: rgba(235, 235, 234, 0.1);
+  --border-strong: rgba(235, 235, 234, 0.2);
+  --ink: #ebebea;
+  --muted: #a3a3a0;
+  --accent: #ebebea;
+  --accent-fill: #ebebea;
+  --accent-soft: rgba(235, 235, 234, 0.1);
+  --on-accent: #191919;
   --ok: #4cd07d;
   --warn: #ffb04a;
   --danger: #ff6b61;
   --danger-fill: #c8102e;
-  --field-edge: #7d8a90;
+  --field-edge: #858582;
   --strong: #ffffff;
-  --glass: rgba(35, 41, 44, 0.86);
-  --glass-2: rgba(35, 41, 44, 0.9);
-  --glass-3: rgba(35, 41, 44, 0.7);
+  --glass: rgba(32, 32, 32, 0.94);
+  --glass-2: rgba(32, 32, 32, 0.96);
+  --glass-3: rgba(32, 32, 32, 0.8);
   --scrim: rgba(0, 0, 0, 0.55);
-  --placeholder: #87959b;
+  --placeholder: #8f8f8c;
   --danger-text: #ff8a80;
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-2: 0 12px 40px rgba(0, 0, 0, 0.5);
+  --shadow-1: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-2: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 12px 40px rgba(0, 0, 0, 0.5);
   --paper-shadow: 0 2px 6px rgba(0, 0, 0, 0.45), 0 18px 48px rgba(0, 0, 0, 0.45);
   color-scheme: dark;
 }
 /* „Kontrast erhöhen“ am iPad: kräftigere Linien, Flächen und Grautexte */
 @media (prefers-contrast: more) {
   :root {
-    --border: rgba(23, 33, 38, 0.36);
-    --border-strong: #7f8c92;
-    --surface-2: rgba(23, 33, 38, 0.14);
-    --surface-3: rgba(23, 33, 38, 0.22);
-    --muted: #3c4a51;
-    --placeholder: #5b686e;
-    --field-edge: #5b686e;
+    --border: rgba(25, 25, 25, 0.36);
+    --border-strong: #8a8a86;
+    --surface-2: rgba(25, 25, 25, 0.12);
+    --surface-3: rgba(25, 25, 25, 0.2);
+    --muted: #464644;
+    --placeholder: #5c5c5a;
+    --field-edge: #5c5c5a;
   }
   :root[data-theme="dark"] {
     --border: rgba(233, 238, 240, 0.4);
@@ -440,6 +439,18 @@ details.settings[open] { padding-bottom: 16px; }
 }
 .field-box.selected { border: 2px solid var(--accent-fill); background: color-mix(in srgb, var(--accent) 6%, transparent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 15%, transparent); }
 .field-box.overflow { border-color: var(--warn); }
+/* Erkannte Schreiblinien: antippen zum Schreiben (Farben fest, liegt immer auf weißem Papier) */
+.line-hint { position: absolute; border-radius: 3px; background: rgba(55, 138, 221, 0.1); outline: 1.5px dashed #378add; cursor: pointer; }
+.line-hint::after { content: '+'; position: absolute; right: 4px; top: 50%; transform: translateY(-50%); color: #185fa5; font-weight: 700; line-height: 1; }
+.line-input { position: absolute; z-index: 3; box-sizing: border-box; min-height: 32px; font-size: 16px; padding: 2px 8px; border: 2px solid var(--accent-fill); border-radius: 4px; background: #fff; color: #111; }
+.sheet-progress { display: grid; gap: 6px; margin: 8px 0 12px; }
+.sheet-progress[hidden], .sheet-lines[hidden] { display: none; }
+.sheet-progress-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.9rem; }
+.sheet-progress-track { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--muted) 22%, transparent); overflow: hidden; }
+.sheet-progress-track i { display: block; height: 100%; width: 0; background: var(--accent-fill); transition: width 0.2s; }
+.sheet-progress .hint { margin: 0; }
+.sheet-lines { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 4px 0 12px; }
+.sheet-lines-count { padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); font-size: 0.85rem; font-weight: 600; }
 /* Nummer links neben dem Feld (im Seitenrand), damit sie keinen Aufgabentext verdeckt */
 .field-tag {
   position: absolute;
@@ -551,6 +562,32 @@ details.settings[open] { padding-bottom: 16px; }
 .fit-boxes { width: 100%; margin: 4px 0 8px; padding: 6px 10px; font-size: 0.882rem; }
 .char-preview { flex-shrink: 0; margin-top: 10px; }
 #char-preview { width: 100%; height: 96px; margin-top: 6px; }
+.box-later canvas { opacity: 0.35; } /* Schnell-Installation: Variante 2 und 3 später, bleiben antippbar */
+/* Startauswahl ohne eigene Schrift: ersetzt Zeichenliste und Aufnahme */
+.view-aufnahme.startwahl-offen > :not(.setup-choice) { display: none !important; }
+.setup-choice { flex: 1; overflow: auto; display: flex; flex-direction: column; align-items: center; padding: 40px 22px; text-align: center; }
+.setup-choice[hidden] { display: none; }
+.setup-choice h2 { margin: 0 0 4px; }
+.setup-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 250px)); gap: 18px; justify-content: center; width: 100%; margin-top: 22px; }
+.setup-card { position: relative; flex-direction: column; gap: 10px; padding: 26px 16px 20px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); font-weight: 400; white-space: normal; }
+.setup-card:hover { background: var(--surface); border-color: var(--accent); }
+.setup-card:active { transform: scale(0.98); }
+.setup-rec { border: 2px solid var(--accent); }
+.setup-badge { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); padding: 2px 12px; border-radius: 999px; background: var(--accent-fill); color: var(--on-accent); font-size: 0.765rem; font-weight: 600; white-space: nowrap; }
+.setup-art { width: 110px; height: 70px; flex: none; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.setup-rec .setup-art { stroke: var(--accent); }
+.setup-art .faint { stroke-width: 1.2; opacity: 0.45; }
+.setup-text { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.setup-desc { color: var(--muted); font-size: 0.882rem; line-height: 1.4; }
+.setup-time { color: var(--muted); font-size: 0.824rem; font-weight: 600; }
+@media (max-width: 700px) {
+  .setup-choice { padding: 20px 16px; }
+  .setup-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; max-width: 420px; }
+  .setup-card { flex-direction: row; justify-content: flex-start; text-align: left; padding: 16px 14px; }
+  .setup-card .setup-art { width: 64px; height: 46px; }
+  .setup-text { align-items: flex-start; }
+  .setup-badge { left: auto; right: 14px; transform: none; }
+}
 .box-actions { display: flex; gap: 6px; margin-top: 8px; width: 0; min-width: 100%; } /* so breit wie das Kästchen, nicht breiter */
 .box-actions button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 6px; gap: 5px; font-size: 0.824rem; white-space: nowrap; overflow: hidden; }
 
@@ -843,6 +880,9 @@ button.small { padding: 0 10px; font-size: 0.882rem; font-weight: 500; }
 #text-delete { color: var(--muted); }
 #text-delete:not(:disabled):hover { color: var(--danger-text); background: color-mix(in srgb, var(--danger) 10%, transparent); }
 #text-delete:disabled { background: transparent; }
+#sheet-clear { color: var(--muted); }
+#sheet-clear:not(:disabled):hover { color: var(--danger-text); background: color-mix(in srgb, var(--danger) 10%, transparent); }
+#sheet-clear:disabled { background: transparent; }
 #text-input { flex: 1 1 auto; min-height: 200px; padding: 14px 16px; border-radius: 14px; border-color: var(--border-strong); line-height: 1.6; box-shadow: none; }
 #text-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 /* Ecke unten rechts zum Ziehen (nur Handy, siehe Media-Query unten) */
@@ -850,6 +890,8 @@ button.small { padding: 0 10px; font-size: 0.882rem; font-weight: 500; }
 .ta-grip { display: none; position: absolute; right: 2px; bottom: 2px; width: 36px; height: 36px; padding: 0; border: 0; background: transparent; cursor: ns-resize; touch-action: none; }
 .ta-grip::before { content: ''; position: absolute; right: 9px; bottom: 9px; width: 16px; height: 16px; background: linear-gradient(135deg, transparent 0 46%, var(--muted) 46% 54%, transparent 54% 72%, var(--muted) 72% 80%, transparent 80%); }
 .view-schreiben .editor .status { margin: 0; font-size: 0.824rem; color: var(--muted); }
+/* Platz von Anfang an freihalten: Sonst schiebt der erste Status-Text die Vorschau nach unten (CLS) */
+.view-schreiben .editor .status:empty { display: block; min-height: 1lh; }
 .view-schreiben .editor .status.warn { color: var(--warn); }
 
 /* Bühne mit schwebender Leiste */
@@ -944,6 +986,8 @@ button.small { padding: 0 10px; font-size: 0.882rem; font-weight: 500; }
   .pop { left: 8px !important; right: 8px; width: auto; max-width: none; }
   .pop-wide { max-height: 60vh; }
   .view-schreiben .pages { flex: none; overflow: visible; padding: 16px 16px 8px; }
+  /* Bis die erste Seite gezeichnet ist, ihren A4-Platz freihalten (sonst springt die Leiste darunter) */
+  .view-schreiben .pages:empty::before { content: ''; display: block; width: 100%; aspect-ratio: 1 / 1.4142; }
   .pagebar { position: static; transform: none; align-self: center; margin: 0 0 16px; max-width: calc(100% - 24px); flex-wrap: wrap; justify-content: center; white-space: normal; } /* sonst 400 px breit: seitliches Verschieben */
   .share-again { position: fixed; right: 16px; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
 }
@@ -1292,21 +1336,6 @@ select:not([multiple]) { background-image: var(--chev) !important; background-re
 .snap-griff.tr { left: 100%; top: 0; }
 .snap-griff.bl { left: 0; top: 100%; }
 .snap-griff.br { left: 100%; top: 100%; }
-/* Handy: Text oben, Foto und Leiste darunter (sonst schmale Spalte rechts) */
-@media (max-width: 700px) {
-  .view-schnappschuss:not([hidden]) { flex-direction: column; min-height: auto; } /* sonst schiebt sich die Leiste unter die Tab-Leiste */
-  .view-schnappschuss .editor { width: 100%; max-width: none; min-width: 0; overflow: visible; padding: 16px; border-right: 0; border-bottom: 1px solid var(--border); }
-  .view-schnappschuss .stage { flex: none; overflow: visible; }
-  .view-schnappschuss .snap-buehne { padding: 16px; overflow: visible; }
-  .view-schnappschuss .lookbar-wrap { position: relative; top: auto; justify-content: flex-start; padding: 12px 12px 0; }
-  .view-schnappschuss .pagebar { margin-bottom: 16px; }
-}
-/* Handy: Tipp-Ziele mindestens 44 px (Apple-Empfehlung); am Desktop unverändert */
-@media (max-width: 700px) {
-  .templates .tpl-chip, .rec-chip, #export-btn, #share-profile-btn, #import-btn, button.small { min-height: 44px; }
-  .lb-style input[type="range"] { height: 44px; }
-  .snap-griff::after { content: ''; position: absolute; inset: -9px; border-radius: 50%; } /* größere Trefferfläche um den Griff */
-}
 /* Gemeinsame Leiste im Foto-Reiter: Hintergrund und Linienfarbe dazu; Zusehen und Papierfarbe passen nicht zum Foto */
 .lookbar-wrap .snap-only { display: none; }
 .view-schnappschuss .lookbar-wrap .lb-btn.snap-only { display: inline-flex; }
@@ -1324,3 +1353,154 @@ select:not([multiple]) { background-image: var(--chev) !important; background-re
 @keyframes snap-fokus { 0% { filter: blur(6px); transform: scale(1.015); } 100% { filter: blur(0); transform: scale(1); } }
 @keyframes snap-blitz { 0% { opacity: 0; } 25% { opacity: .6; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .snap-bildbox.neu #snap-vorschau, .snap-bildbox.neu::after { animation: none; } }
+/* Handy: Text oben, Foto und Leiste darunter (sonst schmale Spalte rechts) */
+@media (max-width: 700px) {
+  .view-schnappschuss:not([hidden]) { flex-direction: column; min-height: auto; } /* sonst schiebt sich die Leiste unter die Tab-Leiste */
+  .view-schnappschuss .editor { width: 100%; max-width: none; min-width: 0; overflow: visible; padding: 16px; border-right: 0; border-bottom: 1px solid var(--border); }
+  .view-schnappschuss .stage { flex: none; overflow: visible; }
+  .view-schnappschuss .snap-buehne { padding: 16px; overflow: visible; }
+  .view-schnappschuss .lookbar-wrap { position: relative; top: auto; justify-content: flex-start; padding: 12px 12px 0; }
+  .view-schnappschuss .pagebar { margin-bottom: 16px; }
+}
+/* Handy: Tipp-Ziele mindestens 44 px (Apple-Empfehlung); am Desktop unverändert */
+@media (max-width: 700px) {
+  .templates .tpl-chip, .rec-chip, #export-btn, #share-profile-btn, #import-btn, button.small { min-height: 44px; }
+  .lb-style input[type="range"] { height: 44px; }
+  .snap-griff::after { content: ''; position: absolute; inset: -9px; border-radius: 50%; } /* größere Trefferfläche um den Griff */
+}
+
+/* =====================================================================
+   Design D (Dezember 2026): vertraute Anordnung, ruhig wie GoodNotes und Notion.
+   Kopfzeile mit Monogramm, Text-Reiter, „Mehr“-Menü; Einstellungen als Zeilen in der Seitenleiste
+   statt schwebender Leiste über dem Blatt. Steht am Ende, damit es die älteren Schichten oben überschreibt.
+   ===================================================================== */
+::selection { background: rgba(43, 89, 195, 0.18); }
+textarea, input { caret-color: var(--ink); }
+button { border-radius: 10px; }
+button.pill { border-radius: 10px; }
+
+/* Kopfzeile */
+.topbar { display: flex; align-items: center; gap: 28px; min-height: 56px; padding: 0 16px 0 20px; }
+.brand { gap: 10px; font-size: 1rem; font-weight: 650; letter-spacing: -0.01em; color: var(--ink); white-space: nowrap; }
+.brand-mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--ink); color: var(--panel); flex-shrink: 0; }
+.brand-mark svg { width: 22px; height: 22px; }
+.topbar-end { margin-left: auto; gap: 8px; }
+.topbar .more-btn { min-height: 44px; padding: 0 10px 0 12px; gap: 4px; background: transparent; color: var(--muted); font-weight: 500; font-size: 0.882rem; border: 0; }
+.topbar .more-btn .icon { width: 16px; height: 16px; }
+.topbar .more-btn[aria-expanded="true"] { background: var(--surface-2); color: var(--ink); }
+#export-open { min-height: 40px; padding: 0 16px; font-weight: 600; font-size: 0.882rem; }
+#export-open .icon { width: 18px; height: 18px; }
+@media (hover: hover) {
+  .topbar .more-btn:hover { background: var(--surface-2); color: var(--ink); }
+  .tabs button:hover { color: var(--ink); }
+}
+.menu { border-radius: 12px; box-shadow: var(--shadow-2); border: 0; animation: menu-in .2s var(--ease-out) both; transform-origin: top right; overscroll-behavior: contain; }
+.menu-item { border-radius: 8px; font-size: 0.882rem; }
+.menu-item .icon { color: var(--muted); }
+.menu-sep { margin: 6px 4px; border: 0; border-top: 1px solid var(--border); }
+@keyframes menu-in { from { opacity: 0; transform: scale(0.97) translateY(-4px); } }
+
+/* Reiter als ruhige Text-Tabs; die Markierung gleitet als helle Fläche zum gewählten Reiter */
+@media (min-width: 701px) {
+  .tabs { align-self: center; gap: 2px; }
+  .tabs button { min-height: 44px; padding: 0 12px; border-radius: 8px; font-size: 0.882rem; font-weight: 500; }
+  .tabs button[aria-selected="true"] { font-weight: 500; }
+  .tab-indicator { top: 5px; bottom: auto; height: 34px; border-radius: 8px; background: var(--surface-2); transition: transform .25s var(--ease-spring), width .25s var(--ease-spring); }
+}
+
+/* Seitenleiste: Text, darunter die Einstellungen als Zeilen */
+.view-schreiben .editor { width: 360px; max-width: 40%; padding: 20px; gap: 16px; overflow-y: auto; overscroll-behavior: contain; }
+.editor-head { gap: 4px; }
+.editor-head label { margin-right: auto; font-size: 0.765rem; font-weight: 600; color: var(--muted); }
+#text-input { border-color: var(--field-edge); border-radius: 12px; min-height: 180px; }
+#text-delete { min-width: 44px; padding: 0; }
+#text-delete .icon { width: 18px; height: 18px; }
+.tpl-menu { position: relative; }
+.tpl-menu > summary { display: flex; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 8px; list-style: none; cursor: pointer; color: var(--muted); font-size: 0.824rem; font-weight: 500; }
+.tpl-menu > summary::-webkit-details-marker { display: none; }
+.tpl-menu[open] > summary { background: var(--surface-2); color: var(--ink); }
+@media (hover: hover) { .tpl-menu > summary:hover { background: var(--surface-2); color: var(--ink); } }
+.tpl-menu .templates { position: absolute; top: calc(100% + 4px); right: 0; left: auto; display: grid; gap: 2px; min-width: 200px; margin: 0; padding: 6px; flex-wrap: nowrap; overflow: visible; }
+.tpl-menu .templates .tpl-chip { justify-content: flex-start; min-height: 40px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; font-weight: 500; font-size: 0.882rem; }
+@media (hover: hover) { .tpl-menu .templates .tpl-chip:hover { background: var(--surface-2); } }
+
+.look-slot:empty { display: none; }
+.look-slot .lookbar-wrap { position: static; display: block; padding: 0; pointer-events: auto; }
+.look-slot .lookbar { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; white-space: normal; }
+.look-slot .lookbar > * { order: 0; }
+.look-slot .lb-sep { display: none; }
+.look-slot .lb-btn { justify-content: flex-start; width: calc(100% + 20px); min-height: 44px; margin: 0 -10px; padding: 0 10px; gap: 0; border-radius: 8px; color: var(--ink); font-size: 0.882rem; }
+.look-slot .lb-font-label { display: block; width: 96px; flex-shrink: 0; text-align: start; color: var(--muted); font-weight: 500; }
+.look-slot .lb-font strong { flex: 1; min-width: 0; max-width: none; text-align: start; color: var(--ink); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.look-slot .lb-btn .icon { width: 16px; height: 16px; color: var(--muted); transform: rotate(-90deg); }
+.look-slot .lb-btn[aria-expanded="true"] { background: var(--surface-2); color: var(--ink); }
+.look-slot .lb-btn[aria-expanded="true"] .icon { color: var(--ink); }
+@media (hover: hover) { .look-slot .lb-btn:hover { background: var(--surface-2); } }
+.look-slot .lb-thumb { width: 24px; height: 24px; margin-right: auto; border-radius: 4px; object-fit: cover; }
+.look-slot .lb-style { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; row-gap: 2px; padding: 10px 0 6px; color: var(--muted); font-size: 0.882rem; font-weight: 500; }
+.look-slot .lb-style output { min-width: 0; color: var(--ink); text-align: start; }
+.look-slot .lb-style input { grid-column: 1 / -1; width: 100%; }
+.look-slot .lb-more { width: calc(100% + 20px); margin-top: 4px; color: var(--muted); font-weight: 500; gap: 10px; }
+.look-slot .lb-more .icon { transform: none; }
+
+/* Aufklapp-Fenster der Einstellungen: neben der Seitenleiste, auf Höhe der Zeile (Lage setzt schreiben.js) */
+.look-slot .pop { position: fixed; z-index: 45; width: 340px; max-width: calc(100vw - 24px); max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; border: 0; border-radius: 12px; box-shadow: var(--shadow-2); animation: pop-side .2s var(--ease-out) both; }
+.look-slot .pop-wide { width: 400px; }
+.look-slot .pop-font { width: 440px; }
+@keyframes pop-side { from { opacity: 0; transform: translateX(-6px); } }
+@media (prefers-reduced-motion: reduce) { .look-slot .pop, .menu { animation: none; } }
+
+/* Bühne: das Blatt beginnt oben, keine schwebende Leiste mehr darüber */
+.view-schreiben .pages { padding-top: 32px; }
+.pagebar { border: 0; border-radius: 999px; padding: 2px 6px; box-shadow: var(--shadow-2); }
+
+/* Ausfüllen und Foto: gleiche Seitenleiste */
+.inspector, .view-schnappschuss .editor { background: var(--panel); border-right: 1px solid var(--border); }
+.inspector .look-slot, .view-schnappschuss .look-slot { padding: 4px 0; }
+.inspector .panel-head h2 { font-size: 1.059rem; font-weight: 600; }
+.view-schnappschuss .editor { gap: 12px; padding: 20px; }
+
+/* Startauswahl unter „Eigene Schrift“ */
+.setup-choice { background: var(--desk); padding-top: 88px; }
+.setup-choice h2 { font-size: 1.647rem; line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
+.setup-grid { grid-template-columns: repeat(3, minmax(0, 264px)); gap: 16px; margin-top: 32px; }
+.setup-card { align-items: stretch; gap: 8px; padding: 20px; border: 0; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-1); text-align: start; transition: box-shadow .15s var(--ease-out), transform .15s var(--ease-out); }
+@media (hover: hover) { .setup-card:hover { border-color: transparent; box-shadow: var(--shadow-2); } }
+.setup-card:active { transform: scale(0.98); }
+.setup-rec { border: 0; box-shadow: 0 0 0 2px var(--ink), var(--shadow-1); }
+@media (hover: hover) { .setup-rec:hover { box-shadow: 0 0 0 2px var(--ink), var(--shadow-2); } }
+.setup-badge { top: 14px; right: 14px; left: auto; transform: none; padding: 2px 8px; font-size: 0.706rem; }
+.setup-art { width: 100%; height: 96px; padding: 13px 0; border-radius: 10px; background: var(--desk); stroke: var(--ink); }
+.setup-rec .setup-art { stroke: var(--ink); }
+.setup-text { align-items: flex-start; gap: 4px; margin-top: 4px; }
+.setup-text strong { font-size: 1rem; font-weight: 600; }
+.setup-time { margin-top: 8px; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+/* Handy: Einstellungen als drei Kacheln unter dem Text, Fenster klappen darunter auf */
+@media (max-width: 700px) {
+  .topbar { gap: 12px; padding: 0 12px; }
+  .brand-name { font-size: 0.941rem; }
+  .view-schreiben .editor { width: 100%; max-width: none; gap: 12px; overflow: visible; }
+  .look-slot .lookbar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .look-slot .lb-btn.lb-font { flex-direction: column; align-items: flex-start; justify-content: center; width: auto; min-height: 56px; margin: 0; padding: 6px 10px; gap: 0; background: var(--surface-2); border-radius: 10px; }
+  .look-slot .lb-font-label { width: auto; font-size: 0.765rem; }
+  .look-slot .lb-font strong { width: 100%; }
+  .look-slot .lb-btn.lb-font .icon { display: none; }
+  .look-slot .lb-style, .look-slot .lb-more { grid-column: 1 / -1; }
+  .look-slot .lb-more { width: 100%; margin: 0; }
+  .look-slot .pop { position: static; width: auto; max-width: none; max-height: none; margin-top: 8px; box-shadow: var(--shadow-1); animation: none; }
+  .setup-choice { padding-top: 32px; }
+  .setup-grid { grid-template-columns: minmax(0, 1fr); }
+  .setup-card { flex-direction: row; align-items: center; }
+  .setup-art { width: 72px; height: 56px; flex: none; padding: 6px 0; }
+  .setup-badge { top: 10px; right: 10px; }
+}
+
+/* „Beta“-Marke mindestens 12 px, sonst zu klein zum Lesen */
+.beta { font-size: 0.706rem; }
+/* Handy: Blätter-Leiste bricht um, dann keine Kapsel-Form */
+@media (max-width: 700px) { .pagebar { border-radius: 16px; padding: 2px 4px; gap: 0; } .pagebar .icon-btn { min-width: 40px; } .pagebar .zoom-val { min-width: 0; padding: 0 6px; } .pagebar .page-info, .pagebar .zoom-val { font-size: 0.824rem; } .pagebar .page-info { padding: 0 2px; } .pagebar .lb-sep { margin: 0 2px; } .view-schreiben .pagebar { max-width: calc(100% - 16px); } }
+/* Handy: Bereich wächst mit dem Inhalt, damit die Blätter-Leiste über der unteren Reiter-Leiste erreichbar bleibt */
+@media (max-width: 700px) { .view-schreiben:not([hidden]) { flex: 1 0 auto; } }
+/* Monogramm bleibt immer sichtbar; auf iPad hochkant wird nur der Name ausgeblendet (Regel „.brand span“ oben) */
+.brand .brand-mark { position: static; width: 28px; height: 28px; overflow: visible; clip-path: none; }

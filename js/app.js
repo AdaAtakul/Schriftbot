@@ -16,6 +16,7 @@ import { setupDemo, isDemo, renameDemo } from './demo.js';
 import { refreshBuiltins } from './schriften.js';
 import { showTutorial } from './tutorial.js';
 import { initSchnappschuss } from './schnappschuss.js';
+import { initStartwahl } from './startwahl.js';
 
 // Navigation zwischen den Bereichen. Die App startet immer in „Schreiben“.
 const tabs = document.querySelectorAll('.tabs [data-view]');
@@ -32,13 +33,13 @@ indicator.setAttribute('aria-hidden', 'true');
 tabBar.prepend(indicator);
 function moveIndicator() {
   const t = tabBar.querySelector('[aria-selected="true"]');
-  if (!t || !t.offsetWidth) return;
+  indicator.hidden = !t || !t.offsetWidth; // Foto-Handschrift steht im Menü „Mehr“, nicht in der Leiste
+  if (indicator.hidden) return;
   indicator.style.width = t.offsetWidth + 'px';
   indicator.style.transform = `translateX(${t.offsetLeft}px)`;
 }
 new ResizeObserver(moveIndicator).observe(tabBar);
 
-let currentView = null;
 function showView(name) {
   // Beim Tabwechsel frisch geschriebene Zeichen ausrichten, damit „Schreiben“ sie schon gerade sieht.
   for (const p of new Set([profile, own])) if (p.glyphs && alignAll(p)) saveProfile(p);
@@ -46,18 +47,11 @@ function showView(name) {
     const active = tab.dataset.view === name;
     tab.setAttribute('aria-selected', active);
     const view = document.getElementById('view-' + tab.dataset.view);
-    view.hidden = !active;
-    // Sanft einblenden, wenn ein anderer Bereich gewählt wird
-    if (active && currentView && currentView !== name) {
-      view.classList.remove('view-enter');
-      void view.offsetWidth;
-      view.classList.add('view-enter');
-    }
+    view.hidden = !active; // sofort wechseln: kein Überblenden, das wirkt bei häufigem Wechsel träge
   }
-  currentView = name;
-  // Die Leiste mit Schrift, Stil und „Mehr anpassen“ gibt es nur einmal; sie wandert in den Bereich, der gerade sichtbar ist
-  const bar = document.querySelector('.lookbar-wrap'), stage = document.querySelector(`#view-${name} .stage`);
-  if (bar && stage && (name === 'schreiben' || name === 'blatt' || name === 'schnappschuss')) stage.prepend(bar);
+  // Die Einstellungen (Schrift, Papier, Stift, Stil) gibt es nur einmal; sie wandern in die Seitenleiste des sichtbaren Bereichs
+  const bar = document.querySelector('.lookbar-wrap'), slot = document.querySelector(`#view-${name} .look-slot`);
+  if (bar && slot && bar.parentElement !== slot) slot.append(bar);
   // „Exportieren“ in der Kopfzeile gehört zum Schreiben (Ausfüllen hat eigene Export-Knöpfe)
   document.getElementById('export-open').hidden = name !== 'schreiben';
   moveIndicator();
@@ -68,7 +62,7 @@ const themeBtn = document.getElementById('theme-btn');
 function applyTheme(dark) {
   const root = document.documentElement;
   if (dark) root.dataset.theme = 'dark'; else delete root.dataset.theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#23292c' : '#ffffff');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#202020' : '#ffffff');
   document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', dark ? 'dark' : 'light');
   const label = dark ? 'Helles Design' : 'Dunkles Design';
   themeBtn.querySelector('span').textContent = label;
@@ -80,7 +74,6 @@ themeBtn.addEventListener('click', () => {
   try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch {}
   applyTheme(dark);
 });
-document.addEventListener('animationend', e => { if (e.target.classList?.contains('view-enter')) e.target.classList.remove('view-enter'); });
 
 for (const tab of tabs) tab.addEventListener('click', () => showView(tab.dataset.view));
 // Pfeiltasten in der Tab-Leiste (Tastatur, VoiceOver)
@@ -149,9 +142,10 @@ function chooseRec(id, { force = false } = {}) {
   location.reload();
 }
 const wahl = initProfilwahl({ chooseFont, chooseRec });
+initStartwahl({ done: progress(own).done, goTo: showView, onWahl: aufnahme.refresh });
 // Mitgelieferte Schriften werden erst beim Wählen geladen (je ~0,2 MB), nicht vorab im Hintergrund.
 
-// ?-Knopf: kleines Menü mit Einführung, Anleitung und Hell/Dunkel; schließt mit Esc oder Tipp daneben
+// Menü „Mehr“: Foto-Handschrift, Einführung, Anleitung, Hell/Dunkel; schließt mit Esc oder Tipp daneben
 const helpBtn = document.getElementById('help-btn'), helpMenu = document.getElementById('help-menu');
 const setMenu = open => { helpMenu.hidden = !open; helpBtn.setAttribute('aria-expanded', String(open)); };
 // Ein Klick-Handler für alles: so schließt der Knopf auch die Aufklapp-Menüs der Leiste
@@ -161,6 +155,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !helpMenu.hidden) { setMenu(false); helpBtn.focus(); } });
 document.getElementById('help-tour').addEventListener('click', () => showTutorial({ goTo: showView, demo }));
+document.getElementById('menu-snap').addEventListener('click', () => showView('schnappschuss'));
 safetyHint();
 
 // Hinweis oben: erst „Zum Home-Bildschirm“ (sonst darf Safari die Daten löschen), dann „Backup“.

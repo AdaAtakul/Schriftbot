@@ -5,8 +5,8 @@
   <script>/* Nur eine Adresse: www leitet auf die Hauptadresse um (sonst getrennte Speicher für Schrift und Einstellungen) */
     if (location.hostname === 'www.deineschrift.de') location.replace('https://deineschrift.de' + location.pathname + location.search + location.hash);</script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Text in Handschrift umwandeln – kostenloser Handschrift-Generator | DeineSchrift</title>
-  <meta name="description" content="Getippten Text in echte Handschrift umwandeln: kostenloser Handschrift-Generator mit deiner eigenen oder mitgelieferten Handschriften. Export als PDF, PNG oder GoodNotes – ohne Anmeldung, alles bleibt auf deinem Gerät.">
+  <title>Text in Handschrift umwandeln – kostenlos | DeineSchrift</title>
+  <meta name="description" content="Getippten Text in echte Handschrift umwandeln – deine eigene oder eine mitgelieferte. Export als PDF, PNG oder GoodNotes. Kostenlos, ohne Anmeldung.">
   <link rel="canonical" href="https://deineschrift.de/">
   <meta name="robots" content="index, follow, max-image-preview:large">
   <meta name="author" content="DeineSchrift">
@@ -24,7 +24,7 @@
   <meta name="theme-color" content="#ffffff">
   <meta name="color-scheme" content="light">
   <script>/* Hell oder dunkel: Schalter in der App (Standard hell), vor dem ersten Zeichnen setzen, sonst blitzt es */
-    try { if (localStorage.getItem('theme') === 'dark') { document.documentElement.dataset.theme = 'dark'; document.querySelector('meta[name="theme-color"]').content = '#23292c'; } } catch (e) {}</script>
+    try { if (localStorage.getItem('theme') === 'dark') { document.documentElement.dataset.theme = 'dark'; document.querySelector('meta[name="theme-color"]').content = '#202020'; } } catch (e) {}</script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -119,29 +119,33 @@
       <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></symbol>
       <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
       <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+      <symbol id="i-mono" viewBox="0 0 32 32"><path d="M14 5v17.5c0 2.2-1.6 3.6-3.8 3.6-2.8 0-4.4-2.4-4.4-5.2 0-3.1 2-5.3 4.6-5.3 1.6 0 2.9.8 3.6 2.1M14 22.5c.8 2.6 3.2 3.9 5.6 3.2 2.6-.7 3.3-3.4 1.4-4.7-1.6-1.1-4.2-1.2-4.4-3.2-.2-1.9 2.4-3 4.4-2.2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
       <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></symbol>
     </defs>
   </svg>
 
   <header class="topbar">
     <h1 class="brand">
-        <svg class="brand-logo" aria-hidden="true"><use href="#i-logo"/></svg>
-        <span class="visually-hidden">DeineSchrift</span>
-      </h1>
+      <span class="brand-mark" aria-hidden="true"><svg><use href="#i-mono"/></svg></span>
+      <span class="brand-name">DeineSchrift</span><span class="visually-hidden"> – Text in Handschrift umwandeln</span>
+    </h1>
     <nav class="tabs" role="tablist" aria-label="Bereiche">
       <button role="tab" id="tab-schreiben" data-view="schreiben" aria-controls="view-schreiben" aria-selected="true"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg><span>Schreiben</span></button>
       <button role="tab" id="tab-aufnahme" data-view="aufnahme" aria-controls="view-aufnahme" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-nib"/></svg><span>Eigene Schrift</span></button>
       <button role="tab" id="tab-blatt" data-view="blatt" aria-controls="view-blatt" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-sheet"/></svg><span class="tab-long tab-neu-wrap">PDF ausfüllen</span><span class="tab-short">Ausfüllen</span></button>
-      <button role="tab" id="tab-schnappschuss" data-view="schnappschuss" aria-controls="view-schnappschuss" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span class="tab-long">Foto-Handschrift</span><span class="tab-short">Foto</span></button>
+      <button role="tab" id="tab-schnappschuss" data-view="schnappschuss" aria-controls="view-schnappschuss" aria-selected="false" hidden><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span class="tab-long">Foto-Handschrift</span><span class="tab-short">Foto</span></button>
     </nav>
     <div class="topbar-end">
       <div class="menu-wrap">
-        <button id="help-btn" class="icon-btn round" aria-label="Hilfe und Einstellungen" title="Hilfe" aria-haspopup="true" aria-expanded="false" aria-controls="help-menu"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg></button>
+        <button id="help-btn" class="ghost more-btn" aria-haspopup="true" aria-expanded="false" aria-controls="help-menu"><span>Mehr</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button>
         <div id="help-menu" class="menu" hidden>
+          <button id="menu-snap" class="menu-item"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg>Foto-Handschrift</button>
+          <hr class="menu-sep">
           <button id="help-tour" class="menu-item"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Kurze Einführung</button>
           <a class="menu-item" href="anleitung"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg>Anleitung &amp; häufige Fragen</a>
           <a class="menu-item" href="datenschutz"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>Datenschutz</a>
           <a class="menu-item" href="impressum"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>Impressum</a>
+          <button id="startwahl-menu" class="menu-item"><svg class="icon" aria-hidden="true"><use href="#i-nib"/></svg>Start neu wählen</button>
           <button id="ki-key-menu" class="menu-item"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg>KI-Schlüssel (Gemini)</button>
           <button id="theme-btn" class="menu-item"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg><span>Dunkles Design</span></button>
         </div>
@@ -165,6 +169,25 @@
 
   <main>
     <section id="view-aufnahme" class="view view-aufnahme" role="tabpanel" aria-labelledby="tab-aufnahme" hidden>
+      <div id="setup-choice" class="setup-choice" hidden>
+        <h2 id="setup-title">Wie möchtest du starten?</h2>
+        <p class="hint">Du kannst später jederzeit wechseln: Mehr → „Start neu wählen“.</p>
+        <div class="setup-grid" role="group" aria-labelledby="setup-title">
+          <button class="setup-card setup-rec" data-wahl="text">
+            <span class="setup-badge">Empfohlen</span>
+            <svg class="setup-art" viewBox="0 0 110 70" aria-hidden="true"><rect x="10" y="6" width="70" height="58" rx="4"/><path class="faint" d="M20 22h50M20 34h50M20 46h30"/><path d="M22 33c4-6 7 4 10-1s5-5 8 0 6 3 9-2"/><path d="M98 14 62 50l-4 9 9-4 36-36zM93 19l5 5"/></svg>
+            <span class="setup-text"><strong>Gleich schreiben</strong><span class="setup-desc">Mit einer fertigen Handschrift loslegen.</span><span class="setup-time">ca. 2 Min.</span></span>
+          </button>
+          <button class="setup-card" data-wahl="schnell">
+            <svg class="setup-art" viewBox="0 0 110 70" aria-hidden="true"><rect x="30" y="6" width="50" height="58" rx="4"/><path class="faint" d="M34 24h42M34 35h42M34 46h42"/><ellipse cx="55" cy="40.5" rx="6" ry="5.5"/><path d="M61 35v8.5c0 2 1 2.5 2.5 2.5"/></svg>
+            <span class="setup-text"><strong>Schnell aufnehmen</strong><span class="setup-desc">Jeden Kleinbuchstaben einmal schreiben.</span><span class="setup-time">ca. 3 Min.</span></span>
+          </button>
+          <button class="setup-card" data-wahl="komplett">
+            <svg class="setup-art" viewBox="0 0 110 70" aria-hidden="true"><rect x="4" y="16" width="32" height="40" rx="3"/><rect x="39" y="16" width="32" height="40" rx="3"/><rect x="74" y="16" width="32" height="40" rx="3"/><ellipse cx="18" cy="40" rx="6" ry="5.5"/><path d="M24 34.5v8c0 2 1 3 2.5 3"/><ellipse cx="53.5" cy="40.5" rx="5.5" ry="6" transform="rotate(-10 53.5 40.5)"/><path d="M59 34l.5 9c0 2 1 2.5 2.5 2.5"/><ellipse cx="88" cy="40" rx="6.5" ry="5"/><path d="M94.5 35v9.5c0 1.5.8 1.5 2 1.5"/></svg>
+            <span class="setup-text"><strong>Komplett aufnehmen</strong><span class="setup-desc">Jedes Zeichen dreimal – wirkt am natürlichsten.</span><span class="setup-time">ca. 5 Min.</span></span>
+          </button>
+        </div>
+      </div>
       <aside class="panel charlist" aria-labelledby="charlist-title">
         <h2 id="charlist-title" class="visually-hidden">Eigene Schrift aufnehmen</h2>
         <div class="rec-head">
@@ -310,84 +333,90 @@
     <section id="view-schreiben" class="view view-schreiben" role="tabpanel" aria-labelledby="tab-schreiben">
       <div class="panel editor">
         <div class="editor-head">
-          <label for="text-input">Dein Text</label>
-          <button id="text-delete" class="ghost small" title="Ganzen Text löschen"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Leeren</button>
+          <label for="text-input">Text</label>
+          <details class="tpl-menu">
+            <summary>Vorlage einfügen</summary>
+            <div id="templates" class="templates menu" role="group" aria-label="Vorlagen"></div>
+          </details>
+          <button id="text-delete" class="icon-btn ghost small" aria-label="Ganzen Text löschen" title="Ganzen Text löschen"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button>
         </div>
-        <p class="editor-lead">Tippe hier – <span class="lead-wide">rechts</span><span class="lead-narrow">unten</span> erscheint dein Text sofort in echter Handschrift.</p>
         <div class="ta-box">
-          <textarea id="text-input" placeholder="Schreib hier deinen Text …" spellcheck="true" lang="de"></textarea>
+          <textarea id="text-input" placeholder="Tippe hier – daneben erscheint dein Text sofort als Handschrift." spellcheck="true" lang="de"></textarea>
           <button id="text-grip" class="ta-grip" type="button" aria-label="Textfeld größer oder kleiner ziehen"></button>
         </div>
-        <p class="tpl-label" id="tpl-label">Oder starte mit einer Vorlage</p>
-        <div id="templates" class="templates" role="group" aria-labelledby="tpl-label"></div>
+        <div class="look-slot">
+          <div class="lookbar-wrap">
+            <div class="lookbar" role="toolbar" aria-label="Aussehen">
+              <button type="button" id="font-btn" class="lb-btn lb-font" data-pop="pop-font" aria-expanded="false" aria-controls="pop-font"><span class="lb-font-label">Schrift</span><strong id="font-name"></strong><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button>
+              <button type="button" id="bg-btn" class="lb-btn lb-font snap-only" data-pop="pop-bg" aria-expanded="false" aria-controls="pop-bg"><span class="lb-font-label">Hintergrund</span><img id="bg-thumb" class="lb-thumb" alt=""><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button>
+              <span class="lb-sep" aria-hidden="true"></span>
+              <button type="button" class="lb-btn lb-font" data-pop="pop-paper" aria-expanded="false" aria-controls="pop-paper"><span class="lb-font-label">Papier</span><strong id="paper-val"></strong><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button>
+              <button type="button" class="lb-btn lb-font" data-pop="pop-pen" aria-expanded="false" aria-controls="pop-pen"><span class="lb-font-label">Stift</span><strong id="pen-val"></strong><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button>
+              <label class="lb-style"><span>Stil</span><output id="style-out"></output><input type="range" id="style-range" min="0" max="5" step="1" aria-describedby="style-out"></label>
+              <button type="button" class="lb-btn lb-more" data-pop="pop-more" aria-expanded="false" aria-controls="pop-more"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg><span>Weitere Einstellungen</span></button>
+            </div>
+
+            <div id="pop-font" class="pop pop-font" role="dialog" aria-label="Schrift wählen" hidden>
+              <h3 class="more-h" id="font-own-h">Deine Handschriften</h3>
+              <div id="font-own" class="font-grid" role="group" aria-labelledby="font-own-h"></div>
+              <h3 class="more-h" id="font-builtin-h">Mitgelieferte Handschriften</h3>
+              <div id="font-builtin" class="font-groups"></div>
+            </div>
+            <div id="pop-bg" class="pop" role="dialog" aria-label="Hintergrund wählen" hidden>
+              <h3 class="more-h">Hintergrund</h3>
+              <div id="snap-fotos" class="snap-fotos" role="group" aria-label="Hintergrund"></div>
+            </div>
+            <div id="pop-paper" class="pop" role="dialog" aria-label="Papier" hidden>
+              <div id="paper" class="paper-grid" role="radiogroup" aria-label="Papier"></div>
+              <div class="pop-row snap-hide"><span>Papierfarbe</span><div id="paper-color" class="swatches"></div></div>
+              <div class="pop-row snap-only"><span>Linienfarbe</span><input type="color" id="snap-linienfarbe" value="#000000" aria-label="Linienfarbe"></div>
+            </div>
+            <div id="pop-pen" class="pop" role="dialog" aria-label="Stift und Tinte" hidden>
+              <h3 class="more-h">Stift</h3>
+              <div id="pen" class="pen-grid" role="radiogroup" aria-label="Stift"></div>
+              <h3 class="more-h">Tinte</h3>
+              <div id="ink" class="swatches" role="group" aria-label="Tintenfarbe"></div>
+              <label class="slider hue">Eigener Farbton <output id="ink-hue-out"></output>
+                <input type="range" id="ink-hue" min="0" max="359" step="1">
+              </label>
+            </div>
+            <div id="pop-more" class="pop pop-wide" role="dialog" aria-label="Weitere Einstellungen" hidden>
+              <div class="row more-actions">
+                <button type="button" id="play"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Beim Schreiben zusehen</button>
+                <button type="button" id="reroll" title="Jede Version sieht etwas anders aus"><svg class="icon" aria-hidden="true"><use href="#i-shuffle"/></svg>Neu mischen</button>
+              </div>
+              <h3 class="more-h">Feineinstellungen</h3>
+              <p id="style-desc" class="hint small"></p>
+              <div id="controls-main" class="ctl-list"></div>
+              <details class="fine" id="more-settings">
+                <summary>Weitere Einstellungen …</summary>
+                <div id="controls-more" class="ctl-list"></div>
+                <div class="row">
+                  <button id="equalize"><svg class="icon"><use href="#i-ruler"/></svg>Buchstabengrößen angleichen</button>
+                  <button id="equalize-undo" hidden><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg>Angleichen rückgängig</button>
+                </div>
+              </details>
+              <p id="style-note" class="hint small"></p>
+              <div class="row">
+                <button id="style-reset" hidden><svg class="icon"><use href="#i-reset"/></svg>Vorlage zurücksetzen</button>
+                <button id="reset-settings"><svg class="icon"><use href="#i-reset"/></svg>Alles auf Standard</button>
+              </div>
+            </div>
+          </div>
+        </div>
         <button id="text-restore" hidden><svg class="icon"><use href="#i-reset"/></svg><span>Gelöschten Text wiederherstellen</span></button>
         <p id="schreiben-status" class="status"></p>
+        <button id="fix-missing" class="ghost" type="button" hidden>Fehlende Zeichen ersetzen</button>
         <!-- Werbeplatz: bleibt unsichtbar (hidden), bis ein Werbenetzwerk eingebunden ist. -->
         <aside class="ad-slot" aria-label="Anzeige" hidden></aside>
       </div>
       <div class="stage">
-        <div class="lookbar-wrap">
-          <div class="lookbar" role="toolbar" aria-label="Aussehen">
-            <button type="button" id="font-btn" class="lb-btn lb-font" data-pop="pop-font" aria-expanded="false" aria-controls="pop-font"><span class="lb-font-label">Schrift</span><strong id="font-name"></strong><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button>
-            <button type="button" id="bg-btn" class="lb-btn lb-font snap-only" data-pop="pop-bg" aria-expanded="false" aria-controls="pop-bg"><span class="lb-font-label">Hintergrund</span><img id="bg-thumb" class="lb-thumb" alt=""><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button>
-            <span class="lb-sep" aria-hidden="true"></span>
-            <label class="lb-style"><span>Stil</span><input type="range" id="style-range" min="0" max="5" step="1" aria-describedby="style-out"><output id="style-out"></output></label>
-            <button type="button" class="lb-btn" data-pop="pop-paper" aria-expanded="false" aria-controls="pop-paper">Papier<svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button>
-            <button type="button" class="lb-btn lb-more" data-pop="pop-more" aria-expanded="false" aria-controls="pop-more"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg><span>Mehr<span class="lb-more-long"> anpassen</span></span></button>
-          </div>
-
-          <div id="pop-font" class="pop pop-font" role="dialog" aria-label="Schrift wählen" hidden>
-            <h3 class="more-h" id="font-own-h">Deine Handschriften</h3>
-            <div id="font-own" class="font-grid" role="group" aria-labelledby="font-own-h"></div>
-            <h3 class="more-h" id="font-builtin-h">Mitgelieferte Handschriften</h3>
-            <div id="font-builtin" class="font-groups"></div>
-          </div>
-          <div id="pop-bg" class="pop" role="dialog" aria-label="Hintergrund wählen" hidden>
-            <h3 class="more-h">Hintergrund</h3>
-            <div id="snap-fotos" class="snap-fotos" role="group" aria-label="Hintergrund"></div>
-          </div>
-          <div id="pop-paper" class="pop" role="dialog" aria-label="Papier" hidden>
-            <div id="paper" class="paper-grid" role="radiogroup" aria-label="Papier"></div>
-            <div class="pop-row snap-hide"><span>Papierfarbe</span><div id="paper-color" class="swatches"></div></div>
-            <div class="pop-row snap-only"><span>Linienfarbe</span><input type="color" id="snap-linienfarbe" value="#000000" aria-label="Linienfarbe"></div>
-          </div>
-          <div id="pop-more" class="pop pop-wide" role="dialog" aria-label="Mehr anpassen" hidden>
-            <div class="row more-actions">
-              <button type="button" id="play"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Beim Schreiben zusehen</button>
-              <button type="button" id="reroll" title="Jede Version sieht etwas anders aus"><svg class="icon" aria-hidden="true"><use href="#i-shuffle"/></svg>Neu mischen</button>
-            </div>
-            <h3 class="more-h">Tinte</h3>
-            <div id="ink" class="swatches" role="group" aria-label="Tintenfarbe"></div>
-            <label class="slider hue">Eigener Farbton <output id="ink-hue-out"></output>
-              <input type="range" id="ink-hue" min="0" max="359" step="1">
-            </label>
-            <h3 class="more-h">Stift</h3>
-            <div id="pen" class="pen-grid" role="radiogroup" aria-label="Stift"></div>
-            <h3 class="more-h">Feineinstellungen</h3>
-            <p id="style-desc" class="hint small"></p>
-            <div id="controls-main" class="ctl-list"></div>
-            <details class="fine" id="more-settings">
-              <summary>Weitere Einstellungen …</summary>
-              <div id="controls-more" class="ctl-list"></div>
-              <div class="row">
-                <button id="equalize"><svg class="icon"><use href="#i-ruler"/></svg>Buchstabengrößen angleichen</button>
-                <button id="equalize-undo" hidden><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg>Angleichen rückgängig</button>
-              </div>
-            </details>
-            <p id="style-note" class="hint small"></p>
-            <div class="row">
-              <button id="style-reset" hidden><svg class="icon"><use href="#i-reset"/></svg>Vorlage zurücksetzen</button>
-              <button id="reset-settings"><svg class="icon"><use href="#i-reset"/></svg>Alles auf Standard</button>
-            </div>
-          </div>
-        </div>
-
         <div id="pages" class="pages" role="region" aria-label="Vorschau der Seiten" tabindex="0"></div>
         <div id="write-empty" class="write-empty" hidden>
           <div class="write-empty-card">
             <svg class="hw-mark" aria-hidden="true"><use href="#i-logo"/></svg>
             <h2>Noch keine Handschrift</h2>
-            <p>Dein Text ist schon gesetzt – es fehlt nur noch eine Schrift. Wähle oben eine mitgelieferte Handschrift oder nimm deine eigene unter „Eigene Schrift“ auf.</p>
+            <p>Dein Text ist schon gesetzt – es fehlt nur noch eine Schrift. Wähle links unter „Schrift“ eine mitgelieferte Handschrift oder nimm deine eigene unter „Eigene Schrift“ auf.</p>
             <button id="write-empty-record" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-nib"/></svg>Eigene Schrift aufnehmen</button>
           </div>
         </div>
@@ -437,8 +466,21 @@
     <section id="view-blatt" class="view view-blatt" role="tabpanel" aria-labelledby="tab-blatt" hidden>
       <div class="panel inspector">
         <div class="panel-head">
-          <h2>Ausfüllen</h2>
+          <div class="editor-head">
+            <h2>Ausfüllen</h2>
+            <button id="sheet-clear" class="ghost small" title="Alle Antworten löschen" disabled><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Leeren</button>
+          </div>
           <p id="sheet-info" class="hint">PDF oder Foto öffnen und Antworten in Handschrift eintragen.</p>
+        </div>
+        <div class="look-slot"></div>
+        <div id="sheet-progress" class="sheet-progress" role="status" hidden>
+          <div class="sheet-progress-row"><span id="sheet-progress-text"></span><button id="sheet-progress-cancel" class="ghost small" type="button">Abbrechen</button></div>
+          <div class="sheet-progress-track"><i id="sheet-progress-fill"></i></div>
+          <p class="hint small">Du kannst die ersten Seiten schon ausfüllen, der Rest lädt im Hintergrund.</p>
+        </div>
+        <div id="sheet-lines" class="sheet-lines" hidden>
+          <span id="sheet-lines-count" class="sheet-lines-count"></span>
+          <label class="check"><input type="checkbox" id="sheet-lines-show" checked> Linien zeigen</label>
         </div>
         <div id="field-editor" class="subcard" hidden>
           <strong id="field-title"></strong>
@@ -455,6 +497,7 @@
         <p id="field-none" class="hint small" hidden>Tippe aufs Blatt, um ein Feld anzulegen.</p>
         <p id="sheet-status" class="status"></p>
         <p id="sheet-warn" class="status warn"></p>
+        <button id="sheet-restore" class="wide" hidden><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg>Gelöschte Antworten wiederherstellen</button>
         <details class="ki-card" open>
           <summary class="ki-card-head">
             <span class="ki-card-title"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg>KI-Hilfe <span class="beta">Beta</span></span>
@@ -548,14 +591,14 @@
     <section id="view-schnappschuss" class="view view-schnappschuss" role="tabpanel" aria-labelledby="tab-schnappschuss" hidden>
       <div class="panel editor">
         <div class="editor-head">
-          <label for="snap-text">Dein Text</label>
+          <label for="snap-text">Text</label>
         </div>
         <p class="editor-lead">Tippe deinen Text – er erscheint als Handyfoto auf einem Blatt, auf Wunsch liniert oder kariert.</p>
         <textarea id="snap-text" placeholder="Schreib hier deinen Text …" spellcheck="true" lang="de"></textarea>
+        <div class="look-slot"></div>
         <p id="snap-hinweis" class="status" role="status"></p>
       </div>
       <div class="stage">
-        <!-- Die Leiste mit Schrift, Hintergrund, Stil, Papier und „Mehr anpassen“ wandert aus „Schreiben“ hierher (app.js) -->
         <div class="snap-buehne">
           <div id="snap-bildbox" class="snap-bildbox">
             <canvas id="snap-vorschau" aria-label="Vorschau des Fotos"></canvas>
