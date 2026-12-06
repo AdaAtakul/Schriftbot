@@ -1,5 +1,5 @@
 // Bei jeder Änderung an den Dateien VERSION hochzählen, sonst sieht das iPad die alte Version.
-const VERSION = 'v80';
+const VERSION = 'v83';
 const CACHE = 'handschrift-' + VERSION;
 const FILES = [
   './',
@@ -21,7 +21,7 @@ const FILES = [
   'js/schriften.js',
   'js/vorschau.js',
   'js/vorschau-daten.js',
-  'js/gemini.js',
+  'js/ki.js',
   'js/kiblatt.js',
   'js/kidauer.js',
   'js/scan.js',
@@ -72,7 +72,7 @@ self.addEventListener('activate', e => {
 
 // Erst bei Bedarf geladen und dann für offline gemerkt: pdf.js (3 MB, nur fürs Blatt) und die Seiten
 // Anleitung/Datenschutz. Die Demo-Schrift kommt immer frisch, wenn online (sie wird nur beim ersten Start gebraucht).
-const LAZY = /\/(vendor\/pdfjs\/|anleitung(\.html)?$|datenschutz(\.html)?$|impressum(\.html)?$|gemini-schluessel(\.html)?$|css\/seite\.css$|icons\/|schriften\/|model\/|schnappschuss\/)/;
+const LAZY = /\/(vendor\/pdfjs\/|anleitung(\.html)?$|datenschutz(\.html)?$|impressum(\.html)?$|css\/seite\.css$|icons\/|schriften\/|model\/|schnappschuss\/)/;
 const FRESH = /\/demo\//;
 
 // Cache zuerst, damit die App offline sofort startet.

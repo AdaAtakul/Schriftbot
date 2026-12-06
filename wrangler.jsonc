@@ -4,11 +4,14 @@
   "name": "deineschrift",
   "compatibility_date": "2026-11-01",
   "main": "analytics/worker.mjs",
-  "assets": { "directory": "./", "binding": "ASSETS", "run_worker_first": true },
+  // Unbekannte Adressen bekommen 404.html (Status 404) statt einer leeren Seite.
+  "assets": { "directory": "./", "binding": "ASSETS", "run_worker_first": true, "not_found_handling": "404-page" },
   // Analyse-Datenbank (D1). Anlegen: wrangler d1 create deineschrift-analytics
   "d1_databases": [
     { "binding": "DB", "database_name": "deineschrift-analytics", "database_id": "c93cb1f8-6fe7-492e-bba7-49e50f61e8d7" }
   ],
+  // KI-Hilfe beim „PDF ausfüllen“ (analytics/ki.mjs), läuft ohne Schlüssel über das eigene Konto
+  "ai": { "binding": "AI" },
   // Löscht Daten älter als 90 Tage, täglich um 03:17 UTC.
   "triggers": { "crons": ["17 3 * * *"] }
 }

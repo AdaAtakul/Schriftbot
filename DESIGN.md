@@ -120,7 +120,7 @@ Radien 8 px (Zeilen, Reiter, Monogramm), 10 px (Knöpfe), 12 px (Eingabefelder, 
 
 ## Components
 
-- **Eigenschaftszeile:** Name links in Graphit (96 px), Wert in Tinte, Pfeil rechts; 44 px hoch; offen = Hover-Fläche.
+- **Eigenschaftszeile:** Name links in Graphit (96 px), Wert in Tinte, Pfeil rechts; 44 px hoch; offen = Hover-Fläche. Gilt für alle Einstellungen: Schrift, Papier, Stift und Stil (Fenster mit den sechs Vorlagen, kein Regler) sowie unter „Eigene Schrift“ Schrift, Gesichert und Aufnahme; diese klappen darunter auf (`details.prow`), Aktionen darin als schlichte Zeilen ohne Fläche.
 - **Reiter:** Text, gewählter Reiter auf Hover-Fläche, die Fläche gleitet in 0,25 s zum neuen Reiter.
 - **Menü „Mehr“:** Foto-Handschrift, Einführung, Anleitung, Datenschutz, Impressum, Start neu wählen, KI-Schlüssel, Hell/Dunkel.
 - **Monogramm:** „ds“ als ein weißer Strich auf schwarzem 28-px-Quadrat; App-Symbole in `icons/` aus demselben Pfad.

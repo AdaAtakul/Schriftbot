@@ -9,7 +9,7 @@ import { drawPage } from './render.js';
 import { current as writeSettings, options as writeOptions, inkColor } from './schreiben.js';
 import { previewText } from './textplan.js';
 import { ask, info } from './dialog.js';
-import { getWahl, variantBlass } from './startwahl.js';
+import { getWahl, variantVersteckt } from './startwahl.js';
 
 
 // Kästchen-Geometrie in x-Höhen: oben 2,5 über, unten 1,5 unter der Grundlinie.
@@ -78,8 +78,10 @@ export function initAufnahme(profile, onScaled = () => {}) {
     const before = $('progress-text').textContent;
     showProgress();
     fade();
-    if (before.startsWith('Schnellstart') && quickDone() === LOWER.length)
+    if (before.startsWith('Schnellstart') && quickDone() === LOWER.length) {
+      renderBoxes(); // jetzt erscheinen Variante 2 und 3: Kästchen neu einpassen
       hintEl.textContent = 'Geschafft! Deine Schrift ist nutzbar – sieh sie dir unter „Schreiben“ an. Großbuchstaben nimmt sie so lange aus den Kleinbuchstaben.';
+    }
   }
 
   function select(ch) {
@@ -104,11 +106,12 @@ export function initAufnahme(profile, onScaled = () => {}) {
         ? 'Schreibe die Buchstaben so verbunden, wie du sie normalerweise schreibst.'
         : 'Schreibe das Zeichen auf die Grundlinie. Kleinbuchstaben reichen bis zur x-Höhe.';
 
-    // Größte Kästchengröße finden, bei der alle drei Kästchen in den Bereich passen.
+    // Größte Kästchengröße finden, bei der alle sichtbaren Kästchen in den Bereich passen (schnell aufnehmen: nur eins).
     const w = boxWidth(current), aw = boxesEl.clientWidth, ah = boxesEl.clientHeight;
-    let unit = 0, cols = 3;
-    for (const c of [3, 2, 1]) {
-      const rows = Math.ceil(VARIANTS / c);
+    const n = variantVersteckt(getWahl(), quickDone() === LOWER.length, 1) ? 1 : VARIANTS;
+    let unit = 0, cols = n;
+    for (const c of [3, 2, 1].filter(c => c <= n)) {
+      const rows = Math.ceil(n / c);
       const u = Math.min((ah - rows * (ACTIONS_H + GAP)) / (rows * HEIGHT), (aw - (c - 1) * GAP) / (c * w), 110);
       if (u > unit) { unit = u; cols = c; }
     }
@@ -158,10 +161,10 @@ export function initAufnahme(profile, onScaled = () => {}) {
     drawPreview();
   }
 
-  // Schnell-Installation: Variante 2 und 3 blass, bis jeder Kleinbuchstabe einmal da ist
+  // Schnell aufnehmen: Variante 2 und 3 ausgeblendet, bis jeder Kleinbuchstabe einmal da ist
   function fade() {
     const wahl = getWahl(), fertig = quickDone() === LOWER.length;
-    [...boxesEl.children].forEach((el, i) => el.classList.toggle('box-later', variantBlass(wahl, fertig, i)));
+    [...boxesEl.children].forEach((el, i) => { el.hidden = variantVersteckt(wahl, fertig, i); });
   }
 
   function button(text, onClick, icon) {

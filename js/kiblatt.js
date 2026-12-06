@@ -1,7 +1,8 @@
-// KI-Hilfe beim „PDF ausfüllen“ (Beta): Gemini mit dem eigenen Schlüssel füllt das ganze Blatt aus oder ein
+// KI-Hilfe beim „PDF ausfüllen“ (Beta), ohne Schlüssel über /api/ki (js/ki.js): füllt das ganze Blatt aus oder ein
 // einzelnes Feld. Das geöffnete Blatt geht immer mit; weiteres Material (PDF, Foto, Text) hängt man einmal an,
 // es bleibt auf dem Gerät (IndexedDB) und wird per Häkchen für jedes Blatt wiederverwendet.
-import { hasKey, saveKey as saveGeminiKey, forgetKey, generate, textPart, filePart, partsBytes, MAX_BYTES } from './gemini.js';
+import { generate, textPart, imagePart, partsBytes, MAX_BYTES } from './ki.js';
+import { pdfContent } from './pdfimport.js';
 import { loadKey, saveKey } from './storage.js';
 import { cleanAnswerText } from './blatt.js';
 import { estimate, remember, progressAt, etaText } from './kidauer.js';
@@ -15,21 +16,23 @@ const FILL = 'Du hilfst, ein Arbeitsblatt auszufüllen. Du bekommst die Seiten a
   'normiert auf 0 bis 1000 der Seite, und text: die Antwort, bei Lückensätzen nur das fehlende Wort oder die fehlenden Wörter, ' +
   'so dass der Satz grammatisch passt (kein Punkt am Ende, wenn der Satz danach weitergeht). Fülle jede Stelle aus, text ist nie leer. ' +
   'Nutze vor allem das Material. Steht die Antwort weder auf dem Blatt noch im Material (z. B. ein fehlendes Organigramm), ' +
-  'schreibe die wahrscheinlichste passende Antwort. Bei zwei Lücken in einer Aufgabe gehört in jede Lücke ein eigener Eintrag. ' + RULES;
-// Festes Antwortformat, damit Gemini die Liste nicht anders verpackt
-const SCHEMA = { type: 'ARRAY', items: { type: 'OBJECT', properties: {
-  page: { type: 'INTEGER' }, box_2d: { type: 'ARRAY', items: { type: 'INTEGER' } }, text: { type: 'STRING' } }, required: ['page', 'box_2d', 'text'] } };
-// Mit gefundenen Antwortlinien: Gemini muss die Stellen nicht selbst suchen, nur die nummerierten Linien beantworten
+  'schreibe die wahrscheinlichste passende Antwort. Bei zwei Lücken in einer Aufgabe gehört in jede Lücke ein eigener Eintrag. ' +
+  'Felder für Name, Datum, Klasse oder Unterschrift lässt du weg. ' + RULES;
+// Festes Antwortformat (JSON Schema), damit die KI die Liste nicht anders verpackt
+const SCHEMA = { type: 'array', items: { type: 'object', properties: {
+  page: { type: 'integer' }, box_2d: { type: 'array', items: { type: 'integer' } }, text: { type: 'string' } }, required: ['page', 'box_2d', 'text'] } };
+// Mit gefundenen Antwortlinien: Die KI muss die Stellen nicht selbst suchen, nur die nummerierten Linien beantworten.
+// Ohne „weitere“ Stellen: Mistral setzte dort im Test nur Felder an falsche Stellen.
 const FILL_MARKS = 'Du hilfst, ein Arbeitsblatt auszufüllen. Du bekommst die Seiten als Bilder und optional Material. ' +
   'Auf den Bildern sind die Antwortlinien rot umrahmt und mit einer roten Nummer versehen. Gib in „antworten“ für jede Nummer einen Eintrag: ' +
   'nr und text, also was auf diese Linie geschrieben wird – bei Lückensätzen nur die fehlenden Wörter, so dass der Satz grammatisch passt ' +
-  '(kein Punkt am Ende, wenn der Satz danach weitergeht). Ist eine markierte Linie keine Stelle für eine Antwort (Trennlinie, Kopfzeile, Unterstreichung), ' +
-  'gib text leer zurück. Sonst ist text nie leer: Nutze vor allem das Material; steht die Antwort weder auf dem Blatt noch im Material ' +
-  '(z. B. ein fehlendes Organigramm), schreibe die wahrscheinlichste passende Antwort. Freie Stellen ohne rote Markierung (Kästen, leere Zeilen) ' +
-  'gibst du in „weitere“ an: page (ab 1), box_2d [ymin, xmin, ymax, xmax] normiert auf 0 bis 1000 und text. ' + RULES;
-const SCHEMA_MARKS = { type: 'OBJECT', properties: {
-  antworten: { type: 'ARRAY', items: { type: 'OBJECT', properties: { nr: { type: 'INTEGER' }, text: { type: 'STRING' } }, required: ['nr', 'text'] } },
-  weitere: SCHEMA }, required: ['antworten'] };
+  '(kein Punkt am Ende, wenn der Satz danach weitergeht). Ist eine markierte Linie keine Stelle für eine Antwort (Trennlinie, Kopfzeile, Unterstreichung) ' +
+  'oder ein Feld für Name, Datum, Klasse oder Unterschrift, gib text leer zurück. Passt die Antwort auf eine Linie, bleiben die weiteren Linien ' +
+  'derselben Aufgabe leer. Sonst ist text nie leer: Nutze vor allem das Material; steht die Antwort weder auf dem Blatt noch im Material ' +
+  '(z. B. ein fehlendes Organigramm), schreibe die wahrscheinlichste passende Antwort. ' + RULES;
+const SCHEMA_MARKS = { type: 'object', properties: {
+  antworten: { type: 'array', items: { type: 'object', properties: { nr: { type: 'integer' }, text: { type: 'string' } }, required: ['nr', 'text'] } } },
+  required: ['antworten'] };
 const FIELD = 'Du hilfst, eine einzelne Stelle auf einem Arbeitsblatt auszufüllen. Du bekommst die Seite als Bild, die Lage der Stelle ' +
   '(box_2d: ymin, xmin, ymax, xmax, normiert 0 bis 1000) und optional Material. Antworte nur mit dem Text, der an diese Stelle gehört. Steht die Antwort weder auf dem Blatt noch im Material, schreibe die wahrscheinlichste passende Antwort. ' + RULES;
 
@@ -37,14 +40,16 @@ const kindOf = mime => (mime === 'application/pdf' ? 'pdf' : mime.startsWith('im
 const ICON = { pdf: 'i-file', image: 'i-image', text: 'i-clipboard' };
 const uid = () => Math.random().toString(36).slice(2, 10);
 
+const toB64 = bytes => {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+};
+const fromB64 = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+
 // Datei → Base64; Fotos verkleinert als JPEG (längste Seite 2000 px)
 async function toPart(file) {
-  if (file.type === 'application/pdf') {
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    let bin = '';
-    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    return { mime: 'application/pdf', data: btoa(bin) };
-  }
+  if (file.type === 'application/pdf') return { mime: 'application/pdf', data: toB64(new Uint8Array(await file.arrayBuffer())) };
   const bmp = await createImageBitmap(file);
   const k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas');
@@ -63,7 +68,7 @@ async function toPart(file) {
 // ai: Schnittstelle aus blattui.js; insertIntoField: Text ins gewählte Feld
 export function initKiBlatt({ ai, insertIntoField }) {
   const $ = id => document.getElementById(id);
-  const list = $('ki-material'), fileInput = $('ki-file'), dlg = $('ki-setup'), keyInput = $('ki-key');
+  const list = $('ki-material'), fileInput = $('ki-file');
   let material = [];
 
   // ---------- „NEU“ am Tab, bis man ihn einmal geöffnet hat ----------
@@ -130,34 +135,18 @@ export function initKiBlatt({ ai, insertIntoField }) {
     save();
     render();
   });
-  const materialParts = () => material.filter(m => m.on).flatMap(m => (m.kind === 'text'
-    ? [textPart(`Material „${m.name}“:\n${m.text}`)]
-    : [textPart(`Material „${m.name}“:`), filePart(m.mime, m.data)]));
-
-  // ---------- Schlüssel ----------
-  const openSetup = () => {
-    keyInput.value = '';
-    $('ki-setup-status').textContent = '';
-    $('ki-delete').hidden = !hasKey();
-    dlg.showModal();
-  };
-  $('ki-key-menu').addEventListener('click', openSetup);
-  $('ki-more').addEventListener('click', e => { e.preventDefault(); openSetup(); }); // sitzt in der Überschrift: nicht zuklappen
-  $('ki-save').addEventListener('click', async () => {
-    const key = keyInput.value.trim(), st = $('ki-setup-status');
-    if (!key) { st.textContent = 'Bitte zuerst den Schlüssel einfügen.'; return keyInput.focus(); }
-    st.textContent = 'Prüfe den Schlüssel bei Google …';
-    try {
-      await saveGeminiKey(key);
-      dlg.close();
-      info('Fertig – die KI-Hilfe ist eingerichtet.');
-    } catch (err) { st.textContent = err.message; }
-  });
-  $('ki-delete').addEventListener('click', async () => {
-    if (!await ask('Den Gemini-Schlüssel von diesem Gerät löschen?', { ok: 'Löschen', danger: true })) return;
-    forgetKey();
-    dlg.close();
-  });
+  // Die KI liest keine PDF-Dateien: von PDFs geht der Text mit, bei Scans ohne Text die ersten Seiten als Bilder
+  async function materialParts() {
+    const out = [];
+    for (const m of material.filter(x => x.on)) {
+      if (m.kind === 'text') { out.push(textPart(`Material „${m.name}“:\n${m.text}`)); continue; }
+      if (m.kind === 'image') { out.push(textPart(`Material „${m.name}“:`), imagePart(m.data)); continue; }
+      const pdf = await pdfContent(new Blob([fromB64(m.data)], { type: 'application/pdf' }), 3);
+      out.push(textPart(`Material „${m.name}“${pdf.text ? `:\n${pdf.text}` : ' (gescannte Seiten):'}`));
+      for (const img of pdf.images) out.push(imagePart(toB64(new Uint8Array(await img.arrayBuffer()))));
+    }
+    return out;
+  }
 
   // ---------- Ausfüllen ----------
   // Während der Anfrage: Scanner über dem Blatt mit Schritt und „Abbrechen“
@@ -166,7 +155,6 @@ export function initKiBlatt({ ai, insertIntoField }) {
   // work(signal, step, track, retry): step(Text) = neuer Schritt, track(estimate(...)) startet Leiste und Restzeit,
   // retry = onRetry für generate (Hinweis bei Überlastung)
   async function run(label, work) {
-    if (!hasKey()) return openSetup();
     if (!ai.hasSheet()) return info('Öffne zuerst ein PDF oder Foto.');
     ctrl = new AbortController();
     ai.setBusy(true);
@@ -178,7 +166,7 @@ export function initKiBlatt({ ai, insertIntoField }) {
     };
     const step = s => { cur = s; paint(); ai.status(s); };
     const track = e => { eta = e; t0 = Date.now(); clearInterval(timer); timer = setInterval(paint, 250); paint(); };
-    const retry = r => { note = r.kind === 'busy' ? `Gemini ist ausgelastet, neuer Versuch (${r.attempt} von 2) …` : 'Gemini ist ausgelastet, wechselt das Modell …'; paint(); };
+    const retry = r => { note = `Die KI ist ausgelastet, neuer Versuch (${r.attempt} von 2) …`; paint(); };
     paint();
     ai.status(label);
     try {
@@ -201,14 +189,14 @@ export function initKiBlatt({ ai, insertIntoField }) {
   }
   async function sheetParts(onlyPage, marks) {
     const imgs = await ai.pageImages(marks);
-    return imgs.flatMap((data, i) => (onlyPage && onlyPage !== i + 1 ? [] : [textPart(`Arbeitsblatt „${ai.sheetName()}“, Seite ${i + 1}:`), filePart('image/jpeg', data)]));
+    return imgs.flatMap((data, i) => (onlyPage && onlyPage !== i + 1 ? [] : [textPart(`Arbeitsblatt „${ai.sheetName()}“, Seite ${i + 1}:`), imagePart(data)]));
   }
   $('ki-fill').addEventListener('click', () => run('Blatt wird vorbereitet …', async (signal, step, track, onRetry) => {
-    const marks = await ai.answerLines(); // Antwortlinien findet DeineSchrift selbst; Gemini beantwortet sie nur noch
+    const marks = await ai.answerLines(); // Antwortlinien findet DeineSchrift selbst; die KI beantwortet sie nur noch
     const sheet = await sheetParts(undefined, marks);
-    const parts = [...sheet, ...materialParts()];
-    if (partsBytes(parts) > MAX_BYTES) throw new Error('Blatt und Material sind zusammen zu groß (über 15 MB). Nimm weniger Material mit.');
-    step(marks.length ? `Gemini beantwortet ${marks.length} Lücken …` : 'Gemini liest das Blatt …');
+    const parts = [...sheet, ...await materialParts()];
+    if (partsBytes(parts) > MAX_BYTES) throw new Error('Blatt und Material sind zusammen zu groß (über 10 MB). Nimm weniger Material mit.');
+    step(marks.length ? `Die KI beantwortet ${marks.length} Lücken …` : 'Die KI liest das Blatt …');
     // Ohne Linien weiß man die Zahl der Lücken nicht: ein Blatt dann wie 15 Lücken schätzen
     track(estimate(marks.length || 15, sheet.length / 2, material.filter(m => m.on).length));
     const answer = marks.length
@@ -216,23 +204,23 @@ export function initKiBlatt({ ai, insertIntoField }) {
       : await generate({ system: FILL, parts, schema: SCHEMA, temperature: 0.3, signal, onRetry });
     const { filled, empty } = ai.addAiFields(answer, marks.length ? marks : undefined);
     if (!filled && !empty) {
-      console.warn('Gemini-Antwort ohne verwertbare Felder:', answer); // zur Fehlersuche
+      console.warn('KI-Antwort ohne verwertbare Felder:', answer); // zur Fehlersuche
       const got = (marks.length ? answer?.antworten : answer)?.length || 0;
-      return got ? `Gemini hat ${got} Einträge geschickt, aber keiner passte zu einer Stelle auf dem Blatt. Versuch es noch einmal.`
-        : 'Gemini hat keine Antworten geliefert. Versuch es noch einmal oder tippe auf eine Stelle und nutze „KI-Antwort“.';
+      return got ? `Die KI hat ${got} Einträge geschickt, aber keiner passte zu einer Stelle auf dem Blatt. Versuch es noch einmal.`
+        : 'Die KI hat keine Antworten geliefert. Versuch es noch einmal oder tippe auf eine Stelle und nutze „KI-Antwort“.';
     }
     const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
     const tip = material.some(m => m.on) ? '' : ' Tipp: Häng fehlendes Material (z. B. ein Organigramm) an, dann stimmen die Antworten.';
     return [filled && `${n(filled, 'Antwort', 'Antworten')} eingetragen`, empty && `${n(empty, 'Feld', 'Felder')} leer`]
       .filter(Boolean).join(' · ') + ' – bitte prüfen.' + tip;
   }));
-  const field = how => run('Gemini schreibt die Antwort …', async signal => {
+  const field = how => run('Die KI schreibt die Antwort …', async signal => {
     const f = ai.selectedBox();
     if (!f) throw new Error('Tippe zuerst ein Feld an.');
     if (how !== 'neu' && how !== 'antwort' && !f.text.trim()) throw new Error('Das Feld ist noch leer.');
     const task = how === 'kuerzer' ? `Kürze die bisherige Antwort deutlich: „${f.text}“`
       : how === 'neu' ? `Schreibe eine andere Antwort als bisher${f.text.trim() ? `: „${f.text}“` : '.'}` : 'Schreibe die Antwort.';
-    const parts = [...await sheetParts(f.page), ...materialParts(), textPart(`Stelle: Seite ${f.page}, box_2d ${JSON.stringify(f.box_2d)}. ${task}`)];
+    const parts = [...await sheetParts(f.page), ...await materialParts(), textPart(`Stelle: Seite ${f.page}, box_2d ${JSON.stringify(f.box_2d)}. ${task}`)];
     const out = cleanAnswerText(await generate({ system: FIELD, parts, temperature: how === 'neu' ? 0.9 : 0.4, signal }));
     if (!out) throw new Error('Die KI hat keinen Text geliefert. Versuch es noch einmal.');
     insertIntoField(out);

@@ -11,7 +11,6 @@ import { PAPER_KINDS, PAPER_COLORS, paperLines } from './paper.js';
 import { PRESETS, DEFAULT_STYLE, START_LOOK, styleValues, isModified, withStyleValue, migrateStyle, hueColor } from './stil.js';
 import { ask, info } from './dialog.js';
 import { ersetzeFehlende } from './einfuegen.js';
-import { isDemo } from './demo.js';
 
 // Papier wie in GoodNotes (Maße in js/paper.js); Zeilen stehen genau auf Linien, Karos bzw. Punktreihen.
 export const PAPERS = PAPER_KINDS;
@@ -169,11 +168,21 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
   const exportPaper = () => getSettings().exportPaper ?? true;
   for (const b of bgEl.children) b.addEventListener('click', () => { setSetting('exportPaper', b.dataset.bg === 'paper'); syncControls(); render(); });
 
-  // Stil: ein Regler in der Leiste über alle Vorlagen, von sehr ordentlich bis sehr unordentlich
-  const STYLE_ORDER = Object.keys(PRESETS);
-  const styleRange = $('style-range');
-  styleRange.max = STYLE_ORDER.length - 1;
-  styleRange.addEventListener('input', () => { setSetting('style', STYLE_ORDER[styleRange.value]); syncControls(); renderSoon(); });
+  // Stil: Zeile in der Leiste, das Fenster listet die Vorlagen von sehr ordentlich bis sehr unordentlich
+  const styleEl = $('style-list');
+  for (const [key, p] of Object.entries(PRESETS)) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'style-opt';
+    b.setAttribute('role', 'radio');
+    b.dataset.style = key;
+    const name = document.createElement('strong'), desc = document.createElement('span');
+    name.textContent = p.label;
+    desc.textContent = p.desc;
+    b.append(name, desc);
+    b.addEventListener('click', () => { setSetting('style', key); syncControls(); renderSoon(); });
+    styleEl.append(b);
+  }
 
   // Aufklapp-Menüs der Leiste (Papier, Tinte, Feineinstellungen): eins zur Zeit, schließen mit Esc oder Tipp daneben
   const popBtns = [...document.querySelectorAll('.lookbar [data-pop]')];
@@ -299,9 +308,8 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
     hue.value = s.inkHue;
     $('ink-hue-out').textContent = s.ink === 'eigen' ? `${s.inkHue}°` : 'aus';
     const styleKey = PRESETS[s.style] ? s.style : DEFAULT_STYLE;
-    styleRange.value = STYLE_ORDER.indexOf(styleKey);
     $('style-out').textContent = PRESETS[styleKey].label;
-    styleRange.setAttribute('aria-valuetext', PRESETS[styleKey].label);
+    for (const b of styleEl.children) b.setAttribute('aria-checked', b.dataset.style === styleKey);
     for (const b of penEl.children) b.setAttribute('aria-checked', b.dataset.pen === options(s).pen);
     // Gewählte Werte in den Zeilen der Seitenleiste
     $('paper-val').textContent = `${PAPERS[options(s).paper].label}, ${PAPER_COLORS[options(s).paperColor].label.toLowerCase()}`;
@@ -402,7 +410,6 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
     const shown = result.missing.filter(ch => ch !== ' ');
     const noGlyphs = progress(profile).done === 0; // dann erklärt der Hinweis über der Vorschau alles
     if (shown.length && !noGlyphs) notes.push(`Noch nicht aufgenommen: ${shown.join(' ')}`);
-    if (isDemo()) notes.push('Deine eigene Schrift: unter „Eigene Schrift“');
     statusEl.textContent = notes.join(' · ');
     $('write-empty').hidden = progress(profile).done > 0;
     statusEl.classList.toggle('warn', shown.length > 0 && !noGlyphs);
@@ -585,14 +592,15 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
       // Safari verlangt fürs Teilen einen frischen Tipp, wenn das Erzeugen länger gedauert hat.
       if (!await shareFiles(files)) { pending = files; shareAgain.hidden = false; }
     } catch (err) {
-      info('Export fehlgeschlagen: ' + err.message);
+      console.error(err);
+      info('Der Export hat nicht geklappt. Versuch es noch einmal. Hilft das nicht, lade die Seite neu oder wähle ein anderes Format.');
     } finally {
       exportButtons.forEach((b, i) => { b.disabled = false; b.innerHTML = labels[i]; });
     }
   }
   shareAgain.addEventListener('click', async () => {
     shareAgain.hidden = true;
-    try { await shareFiles(pending); } catch (err) { info('Teilen fehlgeschlagen: ' + err.message); }
+    try { await shareFiles(pending); } catch (err) { console.error(err); info('Das Teilen hat nicht geklappt. Exportiere die Datei bitte noch einmal.'); }
     pending = null;
   });
 

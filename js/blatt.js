@@ -284,7 +284,7 @@ export function findLines(img, dpmm) {
       for (let y = s.y0; y <= s.y1 + 2; y++) n += ink(x, y);
       if (n >= 1 && n <= stroke) filled++;
     }
-    return s.y1 - s.y0 <= Math.max(3, 1.2 * dpmm) + 0.015 * (s.x1 - s.x0) && filled / (s.x1 - s.x0 + 1) > 0.85 // Höhe darf mit der Schräge wachsen
+    return s.y1 - s.y0 <= Math.max(3, 1.2 * dpmm) + 0.035 * (s.x1 - s.x0) && filled / (s.x1 - s.x0 + 1) > 0.85 // Höhe darf mit der Schräge wachsen (bis ~2°, schiefe Handyfotos)
       && share(dark, s.y0 - 2, s.x0, s.x1) < 0.25 && share(dark, s.y1 + 5, s.x0, s.x1) < 0.25;
   }).sort((a, b) => a.x0 - b.x0);
   // 3. Stücke auf gleicher Höhe zu einer Linie verbinden
@@ -294,7 +294,22 @@ export function findLines(img, dpmm) {
     const cy = (s.y0 + s.y1) / 2 + 1, l = lines.find(o => Math.abs(o.end - cy) <= 0.8 * dpmm && s.x0 - o.x1 <= 2 * dpmm);
     if (l) { l.x1 = Math.max(l.x1, s.x1); l.end = cy; l.sum += cy; l.n++; } else lines.push({ x0: s.x0, x1: s.x1, end: cy, sum: cy, n: 1 });
   }
-  return lines.filter(l => l.x1 - l.x0 + 1 >= 12 * dpmm)
+  const long = lines.filter(l => l.x1 - l.x0 + 1 >= 12 * dpmm);
+  for (const l of long) l.y = l.sum / l.n;
+  // 4. Kästchen: Ober- und Unterkante gleich lang und an beiden Enden senkrecht verbunden. Die Oberkante ist keine
+  // Schreiblinie (dort steht die Beschriftung), außer sie ist zugleich Unterkante des Kästchens darüber (Tabelle).
+  const tol = 2 * dpmm, side = (x, y0, y1) => {
+    for (let xx = Math.round(x - tol); xx <= x + tol; xx++) {
+      if (xx < 0 || xx >= W) continue;
+      let n = 0;
+      for (let y = Math.round(y0); y <= y1; y++) n += ink(xx, y);
+      if (n >= 0.8 * (y1 - y0 + 1)) return true;
+    }
+    return false;
+  };
+  const boxed = (a, b) => b.y - a.y >= 3 * dpmm && b.y - a.y <= 60 * dpmm && Math.abs(a.x0 - b.x0) <= tol && Math.abs(a.x1 - b.x1) <= tol
+    && side(a.x0, a.y + 0.15 * (b.y - a.y), b.y - 0.15 * (b.y - a.y)) && side(a.x1, a.y + 0.15 * (b.y - a.y), b.y - 0.15 * (b.y - a.y));
+  return long.filter(l => !long.some(b => boxed(l, b)) || long.some(a => boxed(a, l)))
     .map(l => ({ x: l.x0 / dpmm, y: l.sum / l.n / dpmm, w: (l.x1 - l.x0 + 1) / dpmm }))
     .sort((a, b) => (Math.abs(a.y - b.y) < 3 ? a.x - b.x : a.y - b.y));
 }

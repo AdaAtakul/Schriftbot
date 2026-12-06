@@ -7,7 +7,7 @@ import { drawPage } from './render.js';
 import { buildPdf, buildPng, shareFiles } from './export.js';
 import { buildGoodnotes } from './goodnotes.js';
 import { loadKey, saveKey } from './storage.js';
-import { ask, info as showInfo } from './dialog.js';
+import { ask, info as showInfo, toast } from './dialog.js';
 
 const MIN_W = 12, MIN_H = 6; // kleinstes Feld in mm
 // Seiten werden nur in voller Größe gehalten, solange sie sichtbar sind (KEEP Seiten im Zwischenspeicher);
@@ -474,6 +474,7 @@ export function initBlatt(profile) {
   $('field-delete').addEventListener('click', async () => {
     const f = sel();
     if (!f) return;
+    const at = fields.indexOf(f), onSheet = sheet;
     fields = fields.filter(x => x !== f);
     cache.delete(f.id);
     selected = null;
@@ -481,6 +482,13 @@ export function initBlatt(profile) {
     saveFields();
     syncEditor();
     renderAll();
+    toast('Feld gelöscht', { label: 'Rückgängig', run: () => {
+      if (sheet !== onSheet || fields.includes(f)) return; // inzwischen anderes Blatt geladen
+      fields.splice(Math.min(at, fields.length), 0, f);
+      if (f.erase) dropClean(f.page);
+      saveFields();
+      select(f.id);
+    } });
   });
   // Leeren wie im Schreiben-Tab: alle Antworten weg (mit Rückfrage), das Blatt bleibt; wiederherstellbar, bis man etwas ändert
   const syncClear = () => { clearBtn.disabled = !sheet || !fields.length; };
@@ -657,7 +665,8 @@ export function initBlatt(profile) {
       }
       if (!await shareFiles(files)) { pending = files; shareAgain.hidden = false; }
     } catch (err) {
-      showInfo('Export fehlgeschlagen: ' + err.message);
+      console.error(err);
+      showInfo('Der Export hat nicht geklappt. Versuch es noch einmal. Hilft das nicht, lade die Seite neu oder wähle ein anderes Format.');
     } finally {
       exportButtons.forEach((b, i) => { b.disabled = false; b.innerHTML = labels[i]; });
     }
@@ -667,7 +676,7 @@ export function initBlatt(profile) {
   $('sheet-png').addEventListener('click', () => doExport('png'));
   shareAgain.addEventListener('click', async () => {
     shareAgain.hidden = true;
-    try { await shareFiles(pending); } catch (err) { showInfo('Teilen fehlgeschlagen: ' + err.message); }
+    try { await shareFiles(pending); } catch (err) { console.error(err); showInfo('Das Teilen hat nicht geklappt. Exportiere die Datei bitte noch einmal.'); }
     pending = null;
   });
 

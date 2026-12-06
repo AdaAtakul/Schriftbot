@@ -1,6 +1,6 @@
-// Dauer von „Alles ausfüllen“ schätzen. Gemini meldet keinen Fortschritt, also gibt es nur eine Schätzung:
+// Dauer von „Alles ausfüllen“ schätzen. Die KI meldet keinen Fortschritt, also gibt es nur eine Schätzung:
 // erst aus der Größe des Blatts (Lücken, Seiten, Dateien), danach aus den eigenen letzten Läufen.
-// Die Leiste füllt sich nach dieser Schätzung und springt erst auf 100 %, wenn Gemini wirklich fertig ist.
+// Die Leiste füllt sich nach dieser Schätzung und springt erst auf 100 %, wenn die KI wirklich fertig ist.
 const KEY = 'ki-dauer', KEEP = 5;
 
 export function readRuns() {

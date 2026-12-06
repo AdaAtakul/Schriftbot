@@ -22,7 +22,7 @@
   <main>
     <nav class="crumbs" aria-label="Pfad"><a href="./">DeineSchrift</a> › Datenschutz &amp; Lizenzen</nav>
     <h1>Datenschutz &amp; Lizenzen</h1>
-    <p class="lead">Kurz gesagt: DeineSchrift speichert deine Handschrift, deine Texte und deine Dateien nur auf deinem Gerät. Es gibt keine Anmeldung und keine Cookies. Besuche zählen wir nur, wenn du im Hinweis zustimmst – ohne Namen und ohne IP-Adresse. Nur wenn du selbst die KI-Hilfe mit deinem eigenen Gemini-Schlüssel nutzt, gehen Blatt und Material direkt an Google.</p>
+    <p class="lead">Kurz gesagt: DeineSchrift speichert deine Handschrift, deine Texte und deine Dateien nur auf deinem Gerät. Es gibt keine Anmeldung und keine Cookies. Besuche zählen wir nur, wenn du im Hinweis zustimmst – ohne Namen und ohne IP-Adresse. Nur wenn du selbst auf einen Knopf der KI-Hilfe tippst, gehen Blatt und Material zur Auswertung an Cloudflare und werden danach nicht gespeichert.</p>
     <p class="stand">Stand: 6. Dezember 2026</p>
 
     <h2 id="verantwortlich">Wer ist verantwortlich?</h2>
@@ -34,12 +34,12 @@
 
     <h2 id="geraet">Was speichert DeineSchrift auf meinem Gerät?</h2>
     <ul>
-      <li><strong>Deine Handschriften und Einstellungen</strong>, falls eingerichtet auch dein Gemini-Schlüssel und angehängtes KI-Material, im Speicher deines Browsers (IndexedDB und localStorage).</li>
+      <li><strong>Deine Handschriften und Einstellungen</strong> und angehängtes KI-Material im Speicher deines Browsers (IndexedDB und localStorage).</li>
       <li><strong>Geöffnete Formulare, PDFs und Fotos</strong> werden direkt im Browser verarbeitet und nur lokal zwischengespeichert, damit sie nach einem Neustart noch da sind.</li>
       <li><strong>Deine Entscheidung zur Besucher-Statistik</strong> und – nur wenn du zustimmst – eine zufällige Besucher-Kennung (localStorage).</li>
       <li><strong>Die App-Dateien</strong> legt ein Service Worker im Browser ab, damit DeineSchrift offline startet.</li>
     </ul>
-    <p>Außer der Besucher-Statistik (nur mit Einwilligung) wird nichts davon an einen Server geschickt. Du löschst alles, indem du die Website-Daten für diese Seite in den Browser-Einstellungen entfernst. Exportierte Dateien (PDF, PNG, GoodNotes, Sicherungen) speicherst oder teilst du selbst.</p>
+    <p>Außer der Besucher-Statistik (nur mit Einwilligung) und dem, was du selbst an die KI-Hilfe schickst, wird nichts davon an einen Server geschickt. Du löschst alles, indem du die Website-Daten für diese Seite in den Browser-Einstellungen entfernst. Exportierte Dateien (PDF, PNG, GoodNotes, Sicherungen) speicherst oder teilst du selbst.</p>
 
     <h2 id="cookies">Verwendet DeineSchrift Cookies?</h2>
     <p>Nein. Es gibt keine Cookies und keine eingebundenen Inhalte anderer Anbieter wie Schriften, Videos oder Karten. Alle benötigten Programmteile liegen auf derselben Seite.</p>
@@ -50,8 +50,9 @@
     <p>Du kannst deine Einwilligung jederzeit widerrufen; danach wird nichts mehr gezählt: <button id="ds-widerruf" type="button">Besucher-Statistik ablehnen</button> <span id="ds-widerruf-status" role="status"></span></p>
 
     <h2 id="ki">Was passiert bei der KI-Hilfe (Beta)?</h2>
-    <p>Die KI-Hilfe beim „PDF ausfüllen“ ist freiwillig und nur aktiv, wenn du einen eigenen Schlüssel für die Gemini-API von Google eingibst. Tippst du auf „Alles ausfüllen“ oder „KI-Antwort“, schickt dein Browser die Seiten des geöffneten Blatts, das angehakte Material (PDFs, Fotos, Texte) und deinen Schlüssel direkt an Google (Google LLC, 1600 Amphitheatre Parkway, Mountain View, CA 94043, USA; in der EU Google Ireland Ltd., Gordon House, Barrow Street, Dublin 4, Irland). Der Betreiber von DeineSchrift erhält diese Daten nicht. Du nutzt die Gemini-API mit deinem eigenen Google-Konto; es gelten die <a href="https://ai.google.dev/gemini-api/terms">Nutzungsbedingungen der Gemini-API</a> und die <a href="https://policies.google.com/privacy">Datenschutzerklärung von Google</a>. Google kann Daten in den USA verarbeiten. Schicke keine sensiblen oder persönlichen Daten mit.</p>
-    <p>Schlüssel und Material liegen nur im Speicher deines Browsers, werden nicht in Sicherungsdateien übernommen und lassen sich jederzeit löschen (Schlüssel über das Menü „Mehr“, Material über das ✕ in der Liste). Anleitung: <a href="gemini-schluessel">Kostenlosen Gemini-Schlüssel holen</a>.</p>
+    <p>Die KI-Hilfe beim „PDF ausfüllen“ ist freiwillig und kostenlos, ohne Anmeldung und ohne Schlüssel. Nur wenn du auf „Alles ausfüllen“, „KI-Antwort“, „Kürzer“ oder „Neu“ tippst, schickt dein Browser die Seiten des geöffneten Blatts (als Bilder), das angehakte Material (Fotos, Texte und der Text aus PDFs) und die Aufgabe an den Server von DeineSchrift bei Cloudflare (Anschrift siehe oben). Dort beantwortet das KI-Modell „Mistral Small 3.1“ die Aufgaben über <strong>Cloudflare Workers AI</strong>; die Antwort geht an deinen Browser zurück. Blatt, Material und Antworten werden von DeineSchrift nicht gespeichert, und laut Cloudflare nicht zum Training von KI-Modellen verwendet. Cloudflare kann Daten in den USA verarbeiten. Schicke keine sensiblen oder persönlichen Daten mit.</p>
+    <p>Damit die kostenlose KI für alle reicht, gibt es ein Tageslimit (etwa 10 Blätter). Dafür speichert DeineSchrift je Tag nur eine Prüfsumme aus deiner IP-Adresse und dem Datum sowie den Verbrauch – nicht die IP-Adresse selbst. Die Prüfsumme wechselt jeden Tag und wird am nächsten Tag gelöscht. Rechtsgrundlage ist die Ausführung der von dir angeforderten Funktion (Art. 6 Abs. 1 lit. b DSGVO) und das berechtigte Interesse, Missbrauch zu verhindern (Art. 6 Abs. 1 lit. f DSGVO).</p>
+    <p>Angehängtes Material liegt nur im Speicher deines Browsers, wird nicht in Sicherungsdateien übernommen und lässt sich jederzeit über das ✕ in der Liste löschen.</p>
 
     <h2 id="demo">Was sind die mitgelieferten Schriften?</h2>
     <p>Beim ersten Öffnen lädt DeineSchrift – falls vorhanden – eine mitgelieferte Beispiel-Handschrift von derselben Seite, damit du die App sofort ausprobieren kannst. Weitere mitgelieferte Schriften lädt die App erst, wenn du sie unter „Schrift“ auswählst, ebenfalls von derselben Seite. Dabei werden keine Daten von dir übertragen.</p>

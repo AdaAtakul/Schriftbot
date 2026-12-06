@@ -103,32 +103,34 @@ export function initProfilwahl({ chooseFont, chooseRec }) {
   // Nach dem Auf-/Zuklappen durch die Leiste (schreiben.js) aufbauen
   btn.addEventListener('click', () => setTimeout(() => { if (!pop.hidden) renderGallery(); }));
 
-  // ---------- Eigene Schrift: welche Handschrift aufgenommen wird ----------
-  const menu = $('rec-menu'), more = $('rec-more');
-  const setMenu = open => { menu.hidden = !open; more.setAttribute('aria-expanded', String(open)); };
-  document.addEventListener('click', e => {
-    if (e.target.closest('#rec-more')) setMenu(menu.hidden);
-    else if (!e.target.closest('#rec-menu') || e.target.closest('.menu-item')) setMenu(false);
+  // ---------- Eigene Schrift: Zeilen (Schrift, Gesichert, Aufnahme) klappen darunter auf ----------
+  // Nach einer Wahl in einer Zeile klappt sie wieder zu; Esc schließt sie und lässt den Fokus auf der Zeile.
+  const rows = [...document.querySelectorAll('.rec-head .prow')];
+  document.addEventListener('click', e => { if (e.target.closest('.prow-body button')) e.target.closest('.prow').open = false; });
+  for (const row of rows) row.addEventListener('toggle', () => { if (row.open) for (const r of rows) if (r !== row) r.open = false; });
+  document.addEventListener('keydown', e => {
+    const row = e.key === 'Escape' && rows.find(r => r.open);
+    if (row) { row.open = false; row.querySelector('summary').focus(); }
   });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { setMenu(false); more.focus(); } });
 
   async function renderRec() {
     const m = profilesMeta(), rec = recProfile(m);
     const chips = await Promise.all(ownProfiles(m).map(async p => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'rec-chip';
+      b.className = 'rec-chip menu-item';
       b.setAttribute('aria-pressed', String(p.id === rec?.id));
       b.textContent = p.name;
       const s = document.createElement('span');
       s.textContent = percent(progress(await loadGlyphs(p.id)));
       b.append(s);
+      if (p.id === rec?.id) $('rec-current').textContent = `${p.name} · ${s.textContent}`;
       b.addEventListener('click', () => { if (p.id !== rec?.id) chooseRec(p.id); });
       return b;
     }));
     const add = document.createElement('button');
     add.type = 'button';
-    add.className = 'rec-chip add';
+    add.className = 'rec-chip menu-item add';
     add.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Neue Handschrift';
     add.addEventListener('click', newHandwriting);
     $('rec-list').replaceChildren(...chips, add);

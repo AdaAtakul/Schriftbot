@@ -86,17 +86,22 @@ export function choose(message, choices, { title = '', preview = '' } = {}) {
   });
 }
 
-// Kurze Meldung unten, verschwindet von selbst
+// Kurze Meldung unten, verschwindet von selbst. Mit action ({ label, run }) bleibt sie stehen, bis man sie nutzt oder schließt.
 let toastTimer;
-export function toast(msg) {
+export function toast(msg, action) {
   let t = document.getElementById('toast');
   if (!t) {
     t = el('div', { id: 'toast', className: 'toast' });
     t.setAttribute('role', 'status');
     document.body.append(t);
   }
-  t.textContent = msg;
-  t.hidden = false;
+  const hide = () => { t.hidden = true; };
+  t.replaceChildren(msg);
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, 3500);
+  if (action) {
+    const close = btn('×', 'icon-btn ghost', hide);
+    close.setAttribute('aria-label', 'Meldung schließen');
+    t.append(btn(action.label, '',() => { hide(); action.run(); }), close);
+  } else toastTimer = setTimeout(hide, 3500);
+  t.hidden = false;
 }

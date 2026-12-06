@@ -150,6 +150,23 @@ console.log('OK – KI-Felder');
 }
 console.log('OK – Antwortlinien');
 
+// Kästchen: nur die Unterkante ist eine Schreiblinie (die Oberkante läge an der Beschriftung); in einer Tabelle
+// zählen die inneren Linien (Unterkante der Zeile darüber); schräge Handyfotos bis etwa 2° bleiben ganze Linien
+{
+  const W2 = 210 * dpmm, H2 = 140 * dpmm, pg = { data: new Uint8ClampedArray(W2 * H2 * 4).fill(255), width: W2, height: H2 };
+  const dot = (x, y) => { const i = (Math.round(y) * W2 + Math.round(x)) * 4; pg.data[i] = pg.data[i + 1] = pg.data[i + 2] = 30; };
+  const hline = (x0, x1, y) => { for (let x = x0 * dpmm; x <= x1 * dpmm; x++) dot(x, y * dpmm); };
+  const vline = (x, y0, y1) => { for (let y = y0 * dpmm; y <= y1 * dpmm; y++) dot(x * dpmm, y); };
+  const box = (x0, y0, x1, y1) => { hline(x0, x1, y0); hline(x0, x1, y1); vline(x0, y0, y1); vline(x1, y0, y1); };
+  box(20, 20, 190, 30);                                  // Formularkästchen
+  box(20, 50, 190, 60); box(20, 60, 190, 70); box(20, 70, 190, 80); // Tabelle mit 3 Zeilen
+  hline(20, 190, 95); hline(20, 190, 105);              // zwei Schreiblinien übereinander, ohne Rand
+  for (let x = 20 * dpmm; x < 200 * dpmm; x++) dot(x, 120 * dpmm + (x - 20 * dpmm) * Math.tan(1.6 * Math.PI / 180)); // 1,6° schräg
+  const ys = findLines(pg, dpmm).map(l => Math.round(l.y));
+  assert.deepEqual(ys, [30, 60, 70, 80, 95, 105, 123], JSON.stringify(ys));
+}
+console.log('OK – Kästchen und schräge Linien');
+
 // Nummerierte Linien → Felder; leere Antwort (Trennlinie) gibt kein Feld; Seiten ab 0 werden erkannt
 {
   const pages = [{ w: 210, h: 297 }], marks = [{ page: 0, x: 20, y: 30, w: 100 }, { page: 0, x: 30, y: 60, w: 40 }];

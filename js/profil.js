@@ -21,11 +21,10 @@ export function initProfil(own) {
     const last = getSettings().lastBackup;
     const days = last ? Math.floor((Date.now() - last) / 86400000) : null;
     const el = $('backup-status');
-    el.textContent = last == null
-      ? 'Noch nie gesichert.'
-      : days === 0 ? 'Zuletzt gesichert: heute'
-      : `Zuletzt gesichert: vor ${days} ${days === 1 ? 'Tag' : 'Tagen'}`;
-    el.className = 'status ' + (last == null || days > 7 ? 'warn' : 'ok');
+    // steht in der Zeile „Gesichert“
+    el.textContent = last == null ? 'Noch nie' : days === 0 ? 'Heute' : `Vor ${days} ${days === 1 ? 'Tag' : 'Tagen'}`;
+    el.classList.toggle('warn', last == null || days > 7);
+    el.classList.toggle('ok', !(last == null || days > 7));
     // Roter Punkt am Tab „Eigene Schrift“, wenn Aufnahmen existieren, aber kein aktuelles Backup.
     const overdue = progress(own).done > 0 && (last == null || days > 7);
     document.querySelector('.tabs [data-view="aufnahme"]').classList.toggle('badge', overdue);
@@ -37,7 +36,8 @@ export function initProfil(own) {
       if (!await shareFiles([file])) info('Bitte noch einmal tippen, um die Datei zu teilen.');
       return true;
     } catch (err) {
-      info('Teilen fehlgeschlagen: ' + err.message);
+      console.error(err);
+      info('Das Teilen hat nicht geklappt. Versuch es noch einmal. Hilft das nicht, lade die Seite neu.');
       return false;
     }
   }
@@ -70,7 +70,8 @@ export function initProfil(own) {
       if (isCollection(text)) await importEntries(parseCollection(text));
       else await importEntries([{ name: 'Importierte Schrift', settings: {}, handwriting: parseProfile(text) }]);
     } catch (err) {
-      info('Import fehlgeschlagen: ' + err.message);
+      info(`Die Datei ließ sich nicht laden: ${err.message}
+Wähle eine Backup-Datei, die du in DeineSchrift exportiert hast (.json).`);
     }
   });
 

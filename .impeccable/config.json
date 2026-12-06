@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-06T21:55:04.045Z",
+        "reason": "Claude: #bg-thumb bekommt src zur Laufzeit von js/schnappschuss.js und ist nur im Foto-Reiter sichtbar"
+      }
+    ]
+  }
+}

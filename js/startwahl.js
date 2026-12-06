@@ -1,4 +1,4 @@
-// Startauswahl im Reiter „Eigene Schrift“: Text schreiben, Schnell- oder Komplett-Installation.
+// Startauswahl im Reiter „Eigene Schrift“: als Text schreiben, schnell oder komplett aufnehmen.
 const KEY = 'startwahl';
 export const WAHLEN = ['text', 'schnell', 'komplett'];
 
@@ -7,8 +7,8 @@ function setWahl(w) { try { localStorage.setItem(KEY, w); } catch {} }
 
 // Von selbst nur ohne eigene Schrift und ohne frühere Wahl (ohne Speicher gibt es keine Wahl → Auswahl zeigen).
 export const zeigeStartwahl = (done, wahl) => done === 0 && !WAHLEN.includes(wahl);
-// Schnell-Installation: Variante 2 und 3 blass, bis jeder Kleinbuchstabe einmal geschrieben ist.
-export const variantBlass = (wahl, schnellFertig, i) => wahl === 'schnell' && !schnellFertig && i > 0;
+// Schnell aufnehmen: Variante 2 und 3 ausgeblendet, bis jeder Kleinbuchstabe einmal geschrieben ist.
+export const variantVersteckt = (wahl, schnellFertig, i) => wahl === 'schnell' && !schnellFertig && i > 0;
 
 // done: aufgenommene Zeichen der eigenen Schrift; goTo: Reiter wechseln; onWahl: Aufnahme neu zeichnen.
 export function initStartwahl({ done, goTo, onWahl }) {
@@ -17,10 +17,10 @@ export function initStartwahl({ done, goTo, onWahl }) {
   for (const b of box.querySelectorAll('[data-wahl]')) b.addEventListener('click', () => {
     setWahl(b.dataset.wahl);
     show(false);
+    // Schnell und komplett laufen in den Einzel-Kästchen, „Text“ in der Aufnahme als ganzer Text.
+    // Erst die Ansicht wählen, dann neu zeichnen: sonst werden die Kästchen in einem versteckten Bereich vermessen (winzig).
+    document.querySelector(`[data-mode="${b.dataset.wahl === 'text' ? 'text' : 'einzeln'}"]`).click();
     onWahl();
-    // Schnell-Installation läuft in den Einzel-Kästchen (dort sind Variante 2 und 3 blass)
-    if (b.dataset.wahl === 'schnell') document.querySelector('[data-mode="einzeln"]').click();
-    if (b.dataset.wahl === 'text') { goTo('schreiben'); document.getElementById('text-input').focus(); }
   });
   document.getElementById('startwahl-menu').addEventListener('click', () => {
     show(true);

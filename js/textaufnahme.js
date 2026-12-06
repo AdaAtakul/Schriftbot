@@ -255,7 +255,10 @@ export function initTextAufnahme(profile, onSaved) {
   // Umschalter Einzeln / Als Text / Aus Scan
   const modeButtons = document.querySelectorAll('[data-mode]');
   function setMode(mode) {
-    for (const b of modeButtons) b.setAttribute('aria-pressed', b.dataset.mode === mode);
+    for (const b of modeButtons) {
+      b.setAttribute('aria-pressed', b.dataset.mode === mode);
+      if (b.dataset.mode === mode) $('mode-val').textContent = b.textContent; // Wert der Zeile „Aufnahme“
+    }
     $('single-recorder').hidden = mode !== 'einzeln';
     $('text-recorder').hidden = mode !== 'text';
     $('scan-recorder').hidden = mode !== 'scan';

@@ -2,6 +2,8 @@
 // Nimmt nur Ereignisse an, die aus einer Zustimmung entstehen (der Client sendet nichts ohne Zustimmung).
 // Keine Sitzungsaufnahmen: nur Seitenaufrufe, Land, Gerät, Herkunft und Klick-Positionen.
 
+import { handleKi, cleanupKi } from './ki.mjs';
+
 const RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 const MAX_BODY = 8 * 1024;
 const MAX_BATCH = 50;
@@ -121,6 +123,9 @@ export default {
     if (target) return Response.redirect(target, 301);
     if (url.pathname === '/api/collect' && request.method === 'POST') return collect(request, env);
     if (url.pathname === '/api/stats' && request.method === 'GET') return stats(request, env, url);
+    if (url.pathname === '/api/ki' && request.method === 'POST') return handleKi(request, env);
+    // Die Seite zum Gemini-Schlüssel gibt es nicht mehr (KI läuft jetzt ohne Schlüssel)
+    if (/^\/gemini-schluessel(\.html)?$/.test(url.pathname)) return Response.redirect(`${url.origin}/`, 301);
 
     const res = await env.ASSETS.fetch(request);
     const isPage = res.status === 200 && (res.headers.get('content-type') || '').includes('text/html');
@@ -137,5 +142,6 @@ export default {
 
   async scheduled(event, env) {
     await env.DB.prepare('DELETE FROM events WHERE ts < ?').bind(Date.now() - RETENTION_MS).run();
+    await cleanupKi(env);
   },
 };

@@ -15,3 +15,12 @@ CREATE TABLE IF NOT EXISTS events (
 );
 CREATE INDEX IF NOT EXISTS events_ts ON events (ts);
 CREATE INDEX IF NOT EXISTS events_path_ts ON events (path, ts);
+
+-- KI-Verbrauch je Nutzer und Tag (analytics/ki.mjs). who: täglich wechselnde Prüfsumme der IP, nicht die IP.
+-- Wird täglich für alle Tage vor heute gelöscht.
+CREATE TABLE IF NOT EXISTS ki_usage (
+  day TEXT NOT NULL,          -- 'YYYY-MM-DD' (UTC)
+  who TEXT NOT NULL,
+  used INTEGER NOT NULL,      -- verbrauchte Neurons
+  PRIMARY KEY (day, who)
+);
