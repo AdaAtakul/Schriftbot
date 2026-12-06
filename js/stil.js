@@ -16,8 +16,8 @@ export const DEFAULT_STYLE = 'ordentlich'; // neue Profile: ordentlich, wenig Un
 // Erster Besuch und „Alles auf Standard“: so ordentlich wie möglich, kräftiger Strich, liniert breit, weißes Papier, schwarze Tinte
 export const START_FONT = 'uji-w18';
 export const START_LOOK = {
-  style: 'sehr-ordentlich', styles: { 'sehr-ordentlich': { weight: 135 } }, lineShift: 0,
-  paper: 'liniert-breit', paperColor: 'weiss', ink: 'schwarz', xHeight: 3, lineHeight: 8.8,
+  style: 'sehr-ordentlich', styles: { 'sehr-ordentlich': { weight: 135, strike: 30, fatigue: 40 } }, lineShift: 25,
+  paper: 'liniert-breit', paperColor: 'weiss', ink: 'schwarz', xHeight: 3, lineHeight: 8.8, margin: 8,
 };
 const LEGACY_STYLE = 'normal'; // alte Regler-Werte wurden als „Normal“ übernommen
 

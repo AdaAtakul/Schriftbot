@@ -27,7 +27,7 @@ export const INKS = {
 export const inkColor = s => penColor(s.ink === 'eigen' ? hueColor(+s.inkHue || 0) : (INKS[s.ink] || INKS.schwarz).color, s.pen);
 
 const STANDARD = {
-  paper: 'liniert-breit', ink: 'schwarz', pen: 'kugel', inkHue: 220, xHeight: 3, lineHeight: 8.8, margin: 20, lineShift: 20, paperColor: 'weiss',
+  paper: 'liniert-breit', ink: 'schwarz', pen: 'kugel', inkHue: 220, xHeight: 3, lineHeight: 8.8, margin: 8, lineShift: 25, paperColor: 'weiss',
 };
 
 const mm = v => Number(v).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' mm';
