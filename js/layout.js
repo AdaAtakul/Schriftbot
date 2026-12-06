@@ -3,6 +3,7 @@
 // und um rot (Bogenmaß) um seinen Ursprung auf der Grundlinie gedreht.
 import { PEN_SIZE } from './ink.js';
 import { recordedCount, groupsFor } from './profile.js';
+import { kiZeichen } from './kizeichen.js';
 
 export const DEFAULTS = {
   pageW: 210, pageH: 297,
@@ -102,7 +103,9 @@ const ALIASES = {
   'ß': ['ss'], // fehlt das ß (z. B. in mitgelieferten Schriften), dann „ss“
   '•': ['-'], // Aufzählungspunkt: ohne Punkt-Aufnahme ein Strich
   // Mathe ohne eigene Aufnahme (² und ³ werden als kleine Hochzahl gesetzt, siehe SUP)
+  // „·“ nur ohne Punkt-Aufnahme als ×, sonst kleiner Punkt (MIDDOT)
   '×': ['x'], '·': ['×', 'x'], '÷': [':'], '−': ['-'], '±': ['+-'], '≤': ['<='], '≥': ['>='], '→': ['->', '-'],
+  '⇒': ['=>', '->', '-'], '←': ['<-', '-'], '⇐': ['<=', '<-', '-'], '↔': ['<->', '-'], '⇔': ['<=>', '-'],
 };
 
 // Hochzahlen: x^2, x^(n+1), a^b – und ² ³ ohne eigene Aufnahme – klein und hochgestellt, Klammern fallen weg.
@@ -117,6 +120,8 @@ const DIGIT_H = 1.7;
 
 // Aufzählungspunkt „•“: der normale Punkt der Schrift, größer und auf halber x-Höhe
 const BULLET = '•', BULLET_SCALE = 4.5, BULLET_LIFT = 0.4;
+// Mittelpunkt „·“ (Malpunkt, Trenner): derselbe Punkt, etwas größer, auf halber x-Höhe
+const MIDDOT = '·', MIDDOT_SCALE = 1.4, MIDDOT_LIFT = 0.45;
 
 // Akzente aus vorhandenen Zeichen: Basisbuchstabe plus Marke aus der Schrift (' für ´ und `, ^, - für ~, " für ¨, Komma für ¸).
 // key: Zeichen, aus dem die Marke entsteht; s: Größe; dy: Höhenversatz in x-Höhen (negativ = höher); rot: Drehung.
@@ -256,6 +261,7 @@ function kerning(L, R) {
 }
 
 export function layout(text, profile, options = {}, seed = 1) {
+  text = kiZeichen(text); // Striche, Pfeile, Markdown und Emojis wie von Hand statt roter Kästchen
   const o = { ...DEFAULTS, ...options };
   // Getrennte Zufallsquellen: Regler verschieben so nicht die Variantenwahl.
   const random = rng(seed), pairRandom = rng(seed + 1), jitterRandom = rng(seed + 2);
@@ -373,9 +379,10 @@ export function layout(text, profile, options = {}, seed = 1) {
           continue;
         }
       }
-      if (chars[i] === BULLET && has('.')) {
-        const g = glyph('.', r, unit * BULLET_SCALE);
-        g.dy -= BULLET_LIFT * unit;
+      if ((chars[i] === BULLET || (chars[i] === MIDDOT && !has(MIDDOT))) && has('.')) {
+        const dot = chars[i] === MIDDOT;
+        const g = glyph('.', r, unit * (dot ? MIDDOT_SCALE : BULLET_SCALE));
+        g.dy -= (dot ? MIDDOT_LIFT : BULLET_LIFT) * unit;
         glyphs.push(g);
         i++;
         continue;

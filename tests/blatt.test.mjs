@@ -174,7 +174,7 @@ console.log('OK – Kästchen und schräge Linien');
   assert.equal(items.length, 1);
   const [f] = aiFields(items, pages);
   assert.equal(f.text, 'Verwaltung');
-  assert.ok(Math.abs(f.x - 30) < 0.5 && Math.abs(f.w - 40) < 0.5 && Math.abs(f.y + f.base - 60) < 0.01, JSON.stringify(f)); // schreibt auf der Linie
+  assert.ok(Math.abs(f.x - 31) < 0.5 && Math.abs(f.w - 39) < 0.5 && Math.abs(f.y + f.base - 60) < 0.01, JSON.stringify(f)); // schreibt auf der Linie
   // Grundlinie bleibt auf der Linie – mit voller Schrift und verkleinert (lange Antwort auf kurzer Linie)
   for (const text of ['verwaltung', 'leiter der buchhaltung']) {
     const r = layoutField({ ...f, text, auto: true }, p, o);
@@ -185,3 +185,18 @@ console.log('OK – Kästchen und schräge Linien');
   assert.equal(aiFields([{ page: 0, box_2d: [100, 100, 105, 600], text: 'a' }], pages).length, 1, 'Seite ab 0');
 }
 console.log('OK – nummerierte Linien');
+
+// Linienfelder: Größe richtet sich nach dem Platz über der Linie, keine Verschreiber/Versatz, Kopfzeilen-Linie zählt nicht
+{
+  const W2 = 210 * dpmm, H2 = 297 * dpmm, pg = { data: new Uint8ClampedArray(W2 * H2 * 4).fill(255), width: W2, height: H2 };
+  const hline = (x0, x1, y) => { for (let x = x0 * dpmm; x < x1 * dpmm; x++) { const i = (y * dpmm * W2 + x) * 4; pg.data[i] = pg.data[i + 1] = pg.data[i + 2] = 30; } };
+  hline(30, 200, 14);                    // Zierlinie der Kopfzeile
+  hline(20, 80, 100); hline(20, 80, 107); // zwei Lücken, 7 mm Abstand
+  const lines = findLines(pg, dpmm);
+  assert.deepEqual(lines.map(l => Math.round(l.y)), [100, 107], JSON.stringify(lines));
+  const [f] = aiFields(markItems([{ nr: 2, text: 'hallo' }], lines.map(l => ({ ...l, page: 0 })), [{ w: 210, h: 297 }]), [{ w: 210, h: 297 }]);
+  const r = layoutField({ ...f, auto: true }, p, { ...o, strike: 1, lineShift: 1 }, 5);
+  assert.ok(r.xHeight < 2.2 && r.xHeight >= 1.8, `x-Höhe ${r.xHeight}`);
+  assert.ok(r.items.every(it => !it.strike && it.x >= f.x - 0.5), 'nichts durchgestrichen, nicht nach links versetzt');
+}
+console.log('OK – Linienfelder');

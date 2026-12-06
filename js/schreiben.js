@@ -11,6 +11,7 @@ import { PAPER_KINDS, PAPER_COLORS, paperLines } from './paper.js';
 import { PRESETS, DEFAULT_STYLE, START_LOOK, styleValues, isModified, withStyleValue, migrateStyle, hueColor } from './stil.js';
 import { ask, info } from './dialog.js';
 import { ersetzeFehlende, istMathe } from './einfuegen.js';
+import { kiZeichen } from './kizeichen.js';
 
 // Papier wie in GoodNotes (Maße in js/paper.js); Zeilen stehen genau auf Linien, Karos bzw. Punktreihen.
 export const PAPERS = PAPER_KINDS;
@@ -492,7 +493,13 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
   // der vorherige Text ist bis zum nächsten Tippen wiederherstellbar
   const del = $('text-delete'), restore = $('text-restore');
   let previous = null;
-  const syncDelete = () => { del.disabled = !input.value.trim(); };
+  // „KI-Zeichen entfernen“ erscheint nur, wenn der Text solche Zeichen enthält; danach zurückholbar wie beim Löschen
+  const kiBtn = $('ki-clean');
+  const syncDelete = () => { del.disabled = !input.value.trim(); kiBtn.hidden = kiZeichen(input.value) === input.value; };
+  kiBtn.addEventListener('click', () => {
+    keepPrevious('Text mit KI-Zeichen zurückholen');
+    setText(kiZeichen(input.value));
+  });
   const setText = text => { input.value = text; setSetting('text', text); syncDelete(); render(); };
   const keepPrevious = label => {
     previous = input.value;

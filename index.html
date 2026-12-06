@@ -349,6 +349,8 @@
         <div class="ta-box">
           <textarea id="text-input" placeholder="Tippe hier – daneben erscheint dein Text sofort als Handschrift." spellcheck="true" lang="de"></textarea>
           <button id="text-grip" class="ta-grip" type="button" aria-label="Textfeld größer oder kleiner ziehen"></button>
+          <!-- erscheint nur, wenn der Text KI-Zeichen enthält (Markdown, Emojis, lange Striche …) -->
+          <button id="ki-clean" class="ki-clean" type="button" title="Striche, Pfeile, Markdown und Emojis so umschreiben, wie man sie von Hand schreibt" hidden>KI-Zeichen entfernen</button>
         </div>
         <div class="look-slot">
           <div class="lookbar-wrap">

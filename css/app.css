@@ -1429,6 +1429,11 @@ button.pill { border-radius: 10px; }
 #text-delete { min-width: 44px; padding: 0; }
 #text-delete .icon { width: 18px; height: 18px; }
 .tpl-menu { position: relative; }
+/* „KI-Zeichen entfernen“: kleines Schild unten links im Textfeld (rechts liegt der Zieh-Griff) */
+.ki-clean { position: absolute; left: 8px; bottom: 8px; min-width: 0; min-height: 32px; padding: 0 10px; border-radius: 8px; background: var(--surface); box-shadow: var(--shadow-1); color: var(--ink); font-size: 0.765rem; font-weight: 600; white-space: nowrap; }
+.ki-clean::after { content: ''; position: absolute; inset: -6px; } /* Tippfläche 44 px */
+@media (hover: hover) { .ki-clean:hover { background: var(--surface); box-shadow: var(--shadow-2); } }
+.ta-box:has(.ki-clean:not([hidden])) textarea { padding-bottom: 48px; } /* Text läuft nicht unter das Schild */
 .tpl-menu > summary { display: flex; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 8px; list-style: none; cursor: pointer; color: var(--muted); font-size: 0.824rem; font-weight: 500; }
 .tpl-menu > summary::-webkit-details-marker { display: none; }
 .tpl-menu[open] > summary { background: var(--surface-2); color: var(--ink); }

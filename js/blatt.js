@@ -171,9 +171,13 @@ const MIN_X = 1.4; // kleinste Schrift beim Einpassen (x-Höhe in mm)
 // Feld auf einer Schreiblinie l ({ x, y, w } in mm): base = Abstand der Linie von der Oberkante. layoutField hält
 // die Grundlinie dort fest, auch wenn die Schrift verkleinert wird (sonst rutscht sie nach oben in den Aufgabentext).
 export const LINE_TOP = 2, LINE_H = 3.2; // in x-Höhen
+const LINE_IN = 1; // mm
 export function lineField(l, xh, pageW) {
-  const y = Math.max(0, l.y - LINE_TOP * xh);
-  return { x: l.x, y, w: Math.min(l.w, pageW - l.x), h: LINE_H * xh, base: l.y - y };
+  // Schrift an den Platz über der Linie anpassen (sonst wirkt sie neben der Druckschrift riesig) und
+  // etwas nach rechts rücken, damit sie nicht am Wort vor der Lücke klebt
+  const maxX = l.room ? Math.min(xh, Math.max(1.8, l.room / 3.5)) : xh;
+  const y = Math.max(0, l.y - LINE_TOP * maxX), x = l.x + LINE_IN;
+  return { x, y, w: Math.min(l.w - LINE_IN, pageW - x), h: LINE_H * maxX, base: l.y - y, maxX };
 }
 
 // Handschrift für ein Feld setzen. o: Layout-Optionen aus dem Schreiben-Tab (Schriftgröße, Zeilenabstand, Unordnung …).
@@ -186,12 +190,14 @@ export function layoutField(field, profile, o, seed = 1) {
   const run = xh => {
     const opt = {
       ...o, xHeight: xh, lineHeight: xh * ratio, margin: 0, ruled: false,
+      // Keine gespielten Verschreiber oder Versatz im Feld: kurze Antworten sähen falsch aus und liefen in den Aufgabentext
+      strike: 0, fix: 0, fatigue: 0, mistakes: 0, edges: 0, lineShift: 0,
       pageW: field.w, pageH: field.h - xh - shift(xh), // Platz für Unterlängen der letzten Zeile
     };
     const r = layout(field.text || '', profile, opt, seed);
     return { r, xh, fits: r.pages.length === 1 };
   };
-  const max = field.auto === false ? field.xHeight || o.xHeight : o.xHeight;
+  const max = field.auto === false ? field.xHeight || o.xHeight : Math.min(o.xHeight, field.maxX || o.xHeight);
   let best = run(max);
   if (!best.fits && field.auto !== false) {
     // Binäre Suche in 0,05-mm-Schritten nach der größten Schrift, die passt
@@ -309,9 +315,20 @@ export function findLines(img, dpmm) {
   };
   const boxed = (a, b) => b.y - a.y >= 3 * dpmm && b.y - a.y <= 60 * dpmm && Math.abs(a.x0 - b.x0) <= tol && Math.abs(a.x1 - b.x1) <= tol
     && side(a.x0, a.y + 0.15 * (b.y - a.y), b.y - 0.15 * (b.y - a.y)) && side(a.x1, a.y + 0.15 * (b.y - a.y), b.y - 0.15 * (b.y - a.y));
-  return long.filter(l => !long.some(b => boxed(l, b)) || long.some(a => boxed(a, l)))
+  const out = long.filter(l => !long.some(b => boxed(l, b)) || long.some(a => boxed(a, l)))
     .map(l => ({ x: l.x0 / dpmm, y: l.sum / l.n / dpmm, w: (l.x1 - l.x0 + 1) / dpmm }))
+    // Lange Linie ganz oben oder unten = Zierlinie der Kopf-/Fußzeile, keine Antwortstelle
+    .filter(l => !(l.w > 0.65 * W / dpmm && (l.y < 0.08 * H / dpmm || l.y > 0.93 * H / dpmm)))
+    // room: freie Höhe über der Linie (ohne die Enden, dort stehen Kästchenränder)
+    .map(l => {
+      let y = Math.floor((l.y - 1.5) * dpmm);
+      while (y > 0 && l.y * dpmm - y < 20 * dpmm && !rowHasInk(img, (l.x + 2) * dpmm, (l.x + l.w - 2) * dpmm, y)) y--;
+      return { ...l, room: l.y - Math.max(0, y) / dpmm };
+    })
     .sort((a, b) => (Math.abs(a.y - b.y) < 3 ? a.x - b.x : a.y - b.y));
+  // Eine Seite, eine Schriftgröße: nirgends mehr Platz annehmen als bei der typischen Linie
+  const usual = out.map(l => l.room).sort((a, b) => a - b)[(out.length - 1) >> 1];
+  return out.map(l => ({ ...l, room: Math.min(l.room, usual) }));
 }
 
 // Antworten der KI zu nummerierten Antwortlinien → Einträge für aiFields.
