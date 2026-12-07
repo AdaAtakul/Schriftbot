@@ -260,7 +260,8 @@ function kerning(L, R) {
   return free === Infinity ? 0 : Math.min(free * KERN, MAX_KERN); // keine gemeinsame Höhe (z. B. ' und s) → normaler Abstand
 }
 
-export function layout(text, profile, options = {}, seed = 1) {
+// marks: Absatznummern der Überschriften, die mittig stehen und unterstrichen werden (Lernzettel im Beispiel); nur für die Vorschau, nicht für den Export
+export function layout(text, profile, options = {}, seed = 1, { marks = null } = {}) {
   text = kiZeichen(text); // Striche, Pfeile, Markdown und Emojis wie von Hand statt roter Kästchen
   const o = { ...DEFAULTS, ...options };
   // Getrennte Zufallsquellen: Regler verschieben so nicht die Variantenwahl.
@@ -329,6 +330,12 @@ export function layout(text, profile, options = {}, seed = 1) {
 
   // Zeichen mit Akzent oder ¿ ¡ aus vorhandenen Zeichen setzen, sonst null.
   function compose(ch, r) {
+    // Wurzel: ein „v“ mit einem Strich darüber, wenn die Schrift kein √ hat (der Inhalt steht danach in der Zeile)
+    if (ch === '√' && has('v') && has('-')) {
+      const g = glyph('v', r), bar = glyph('-', r, unit * 1.5);
+      g.over = [{ g: bar, ox: (g.w - bar.w) / 2, dy: -1.1 * unit, rot: 0 }];
+      return g;
+    }
     if (ch === '¿' && has('?')) return glyph('?', r, unit, Math.PI);
     if (ch === '¡' && has('!')) return glyph('!', r, unit, Math.PI);
     const parts = [...ch.normalize('NFD')];
@@ -501,6 +508,7 @@ export function layout(text, profile, options = {}, seed = 1) {
         }
       }
       x += g.w;
+      textEnd = Math.max(textEnd, x);
     });
     return start;
   }
@@ -541,8 +549,11 @@ export function layout(text, profile, options = {}, seed = 1) {
   }
 
   newPage();
+  let textEnd = -Infinity;
   text.split('\n').forEach((para, pi) => {
     if (pi > 0) newLine();
+    const from = page.items.length, lineAtStart = baseline;
+    textEnd = -Infinity;
     const words = para.split(' ');
     words.forEach((w, wi) => {
       const sp = wi > 0 && x > lineStart ? spaceWidth() : 0;
@@ -571,6 +582,16 @@ export function layout(text, profile, options = {}, seed = 1) {
       });
       place(word(w), spaceWidth(r), flow, rc);
     });
+    if (marks?.includes(pi) && page.items.length > from && baseline === lineAtStart) {
+      // Überschrift (Lernzettel): Textbreite von der ersten Buchstabenkante bis zur letzten, mittig auf der Seite
+      const its = page.items.slice(from), x0t = Math.min(...its.map(it => it.x)), x1t = textEnd;
+      const dx = (left + right) / 2 - (x0t + x1t) / 2;
+      for (const it of its) it.x += dx;
+      // Unterstrich: leicht geschwungen, nicht gerade, unter der Schrift
+      const a0 = x0t + dx - 0.6 * unit, a1 = x1t + dx + 0.6 * unit, yl = Math.max(...its.map(it => it.y)) + 0.5 * unit, n = 12;
+      const pts = Array.from({ length: n + 1 }, (_, k) => { const t = k / n; return [a0 + (a1 - a0) * t, yl + (0.12 * Math.sin(Math.PI * t) - 0.06 * t) * unit]; });
+      page.lines = [...(page.lines || []), { pts, w: 0.35 }];
+    }
   });
 
   return { pages, missing: [...missing], spaceMissing: !has(' ') };

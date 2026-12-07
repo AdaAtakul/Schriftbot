@@ -18,6 +18,9 @@ import { showTutorial } from './tutorial.js';
 import { initSchnappschuss } from './schnappschuss.js';
 import { initStartwahl } from './startwahl.js';
 
+// Safari zoomt mit zwei Fingern trotz touch-action und viewport: die Zoom-Geste selbst abfangen (zoomen über die eigenen Knöpfe)
+for (const type of ['gesturestart', 'gesturechange']) document.addEventListener(type, e => e.preventDefault(), { passive: false });
+
 // Navigation zwischen den Bereichen. Die App startet immer in „Schreiben“.
 const tabs = document.querySelectorAll('.tabs [data-view]');
 
@@ -122,7 +125,7 @@ schreiben = initSchreiben(profile, aufnahme.refresh); // rendert neu, sobald der
 initProfil(own);
 // Früher gab es eine KI mit API-Schlüssel: einen gespeicherten Schlüssel vom Gerät löschen.
 try { localStorage.removeItem('ki'); } catch {}
-const blatt = initBlatt(profile, { setLook: (key, value) => schreiben.setLook(key, value) });
+const blatt = initBlatt(profile);
 initKiBlatt({ ai: blatt.ai, insertIntoField: t => blatt.insertIntoField(t) });
 const foto = initSchnappschuss(profile, schreiben);
 // Schrift zum Schreiben wechseln (sofort, ohne Neuladen); das Aussehen bleibt

@@ -110,6 +110,10 @@ html, body {
 }
 /* Textgröße folgt der Einstellung am iPad (Dynamic Type); alle Schriftgrößen unten sind rem, 1rem = 17 px bei Standardgröße */
 html { font-size: 17px; }
+/* Auch in Scrollbereichen nicht zoomen: touch-action gilt nur bis zum nächsten Scrollbereich, darum für alle Elemente.
+   :where() hat keine Spezifität, Zeichenflächen mit touch-action: none bleiben vorrangig. Kein Gummiband-Verschieben der Seite. */
+:where(*) { touch-action: pan-x pan-y; }
+html, body { overscroll-behavior: none; }
 @supports (font: -apple-system-body) and (-webkit-touch-callout: none) { /* nur iPad/iPhone: am Mac wäre das 13 px */
   html { font: -apple-system-body; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; line-height: 1.45; }
 }
@@ -118,8 +122,9 @@ body {
   display: flex;
   flex-direction: column;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  /* Kein Doppeltipp-Zoom und keine Textauswahl in der ganzen App: der Pencil markiert sonst beim Schreiben Text. */
-  touch-action: manipulation;
+  /* Kein Zoomen (Doppeltipp, zwei Finger) und keine Textauswahl in der ganzen App: der Pencil markiert sonst beim Schreiben Text.
+     Größer und kleiner geht über die eigenen Zoom-Knöpfe der Seiten. */
+  touch-action: pan-x pan-y;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -428,7 +433,7 @@ details.settings[open] { padding-bottom: 16px; }
 
 .sheet-page { position: relative; width: min(100%, 900px); }
 .sheet-page canvas { display: block; width: 100%; height: 100%; border-radius: 3px; }
-.sheet-overlay { position: absolute; inset: 0; touch-action: pan-y pinch-zoom; }
+.sheet-overlay { position: absolute; inset: 0; touch-action: pan-x pan-y; }
 .sheet-overlay.drawing { touch-action: none; cursor: crosshair; background: color-mix(in srgb, var(--accent) 4%, transparent); }
 .field-box {
   position: absolute;
@@ -1539,6 +1544,36 @@ button.pill { border-radius: 10px; }
 .ink-bar .ink-swatch[aria-pressed="true"] { background: var(--c); }
 .ink-dot { display: block; width: var(--d); height: var(--d); border-radius: 50%; background: currentColor; }
 .ink-dot.ring { background: transparent; border: 1.5px solid currentColor; }
+/* Popover von Stift und Radierer: Spalte mit Stiftart, Farben und Reglern; blendet weich ein */
+.ink-bar .ink-opts { display: block; width: 300px; padding: 14px; border-radius: 18px; text-align: left; transform-origin: var(--ax, 50%) 0;
+  box-shadow: 0 0 0 1px rgba(25, 25, 25, .04), 0 14px 36px rgba(25, 25, 25, .16), 0 2px 6px rgba(25, 25, 25, .06); }
+.ink-bar .ink-opts:not([hidden]) { animation: ink-pop .16s cubic-bezier(.2, .8, .2, 1); }
+@keyframes ink-pop { from { opacity: 0; transform: translateX(-50%) translateY(-4px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .ink-bar .ink-opts:not([hidden]) { animation: none; } }
+.ink-opts [hidden] { display: none !important; }
+.ink-lab { display: block; margin: 14px 2px 2px; font-size: 0.75rem; font-weight: 500; color: var(--muted); }
+.ink-bar .ink-penrow { display: flex; align-items: center; gap: 10px; width: 100%; padding: 0 12px; border-radius: 12px; background: var(--accent-soft); font-size: 0.882rem; }
+.ink-bar .ink-penrow > .icon:last-child { margin-left: auto; width: 16px; height: 16px; color: var(--muted); }
+.ink-penicon { display: flex; }
+.ink-swatches { display: flex; flex-wrap: wrap; gap: 0 2px; margin: 0 -4px; }
+.ink-bar .ink-swatches .ink-swatch { margin: 6px; }
+.ink-bar .ink-custom { position: relative; display: inline-block; cursor: pointer; background: conic-gradient(#e53935, #fdd835, #43a047, #1e88e5, #8e24aa, #e53935); }
+.ink-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+.ink-custom:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ink-slider { grid-template-columns: 34px minmax(0, 1fr) 48px; }
+.ink-slider output { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+.ink-prev { width: 34px; height: 20px; fill: none; stroke: currentColor; stroke-width: var(--w, 1.5px); stroke-linecap: round; }
+.ink-ringprev { justify-self: center; width: var(--d, 12px); height: var(--d, 12px); border-radius: 50%; border: 1.5px solid var(--ink); }
+.ink-bar .ink-back { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px 0 2px; font-size: 0.882rem; }
+.ink-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+.ink-bar .ink-tiles button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; height: 68px; padding: 0 2px;
+  background: var(--accent-soft); border-radius: 12px; font-size: 0.7rem; line-height: 1.15; text-align: center; }
+.ink-bar .ink-tiles .icon { width: 22px; height: 22px; }
+.ink-bar .ink-tiles button[aria-pressed="true"] { background: var(--accent-fill); color: var(--on-accent); }
+.ink-tiles span { hyphens: manual; overflow-wrap: anywhere; }
+.ink-seg { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--accent-soft); }
+.ink-bar .ink-seg button { flex: 1; min-height: 40px; }
+.ink-bar .ink-seg button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 3px rgba(25, 25, 25, .16); }
 /* Popover: Pfeil zum Knopf des aktiven Werkzeugs (--ax aus inkui.js) */
 .ink-opts::before { content: ""; position: absolute; top: -7px; left: var(--ax, 50%); width: 12px; height: 12px; margin-left: -6px; transform: rotate(45deg);
   background: var(--panel); border: 1px solid var(--border); border-right: 0; border-bottom: 0; border-radius: 3px 0 0 0; }
@@ -1560,11 +1595,11 @@ canvas.ink-layer { position: absolute; inset: 0; z-index: 4; display: block; wid
 /* Nur iPad/iPhone-Safari: Finger scrollt, der Pencil schreibt trotzdem, weil pen.js seine Touch-Events abfängt (touchType „stylus“).
    Andere Browser wenden touch-action auch auf Stifte an und würden den Strich abbrechen, darum dort kein Scrollen beim Schreiben. */
 @supports (-webkit-touch-callout: none) {
-  .inking:not(.finger) .ink-layer { touch-action: pan-x pan-y pinch-zoom; }
+  .inking:not(.finger) .ink-layer { touch-action: pan-x pan-y; }
 }
 .erasing .ink-layer { cursor: none; } /* der Kreis zeigt die Radierfläche */
 /* Radier-Vorschau: Kreis in Radierer-Größe, auf hellem und dunklem Papier sichtbar (dunkler Rand, heller Saum) */
-.ink-ring { position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none; border-radius: 50%;
+.ink-ring { position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none; border-radius: 50%; will-change: transform;
   border: 1.5px solid rgba(0, 0, 0, .55); box-shadow: 0 0 0 1px rgba(255, 255, 255, .8); background: rgba(127, 127, 127, .12); }
 .ink-ring[hidden] { display: none; }
 .sheet-pages.inking .field-box { opacity: .35; }

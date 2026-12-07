@@ -102,14 +102,36 @@ export const toItems = (list, page) => list.filter(s => s.page === page && !s.er
 // DeineSchrift-Schrift einer Seite an den Radierstellen genau ausschneiden (Vorschau und Export).
 // Die Stellen werden in die Koordinaten jedes Buchstabens umgerechnet; der Buchstabe behält Lage, Größe und Aussehen.
 // Nichts getroffen → dieselbe Liste zurück. size: Stiftbreite der Schrift wie bei drawPage.
+// Rahmen eines Buchstabens in seinen eigenen Einheiten [x0, y0, x1, y1]; je Strich-Liste nur einmal gerechnet
+const boxes = new WeakMap();
+function localBox(it) {
+  let b = boxes.get(it.strokes);
+  if (!b) {
+    b = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const st of it.strokes) for (const [x, y] of st) { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); }
+    boxes.set(it.strokes, b);
+  }
+  return b;
+}
+// Rahmen eines Buchstabens auf der Seite in mm (auch gedreht), mit pad mm Rand; für das Neuzeichnen nur eines Ausschnitts
+export function itemBox(it, pad = 0) {
+  if (it.missing || !it.strokes?.length) return [it.x - pad, it.y - 2 * it.s - pad, it.x + (it.w || 0) + pad, it.y + it.s + pad];
+  const [a, b, c, d] = localBox(it), co = Math.cos(it.rot || 0), si = Math.sin(it.rot || 0);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [lx, ly] of [[a, b], [c, b], [a, d], [c, d]]) {
+    const x = it.x + it.s * (lx * co - ly * si), y = it.y + it.s * (lx * si + ly * co);
+    x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+  }
+  return [x0 - pad, y0 - pad, x1 + pad, y1 + pad];
+}
+
 export function eraseText(items, marks, size) {
   if (!marks.length) return items;
   let changed = false;
   const out = items.map(it => {
     if (it.missing || !it.strokes?.length) return it;
     const w = (it.size ?? size) * (it.ink || 1), c = Math.cos(it.rot || 0), sn = Math.sin(it.rot || 0);
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (const st of it.strokes) for (const [x, y] of st) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    const [x0, y0, x1, y1] = localBox(it);
     const start = it.strokes.map((pts, k) => ({ id: String(k), page: 0, w, pts }));
     let list = start;
     for (const m of marks) {

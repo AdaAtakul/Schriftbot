@@ -13,6 +13,7 @@ import { ask, info } from './dialog.js';
 import { ersetzeFehlende, istMathe } from './einfuegen.js';
 import { kiZeichen } from './kizeichen.js';
 import { initInk } from './inkui.js';
+import { itemBox } from './striche.js';
 
 // Papier wie in GoodNotes (Maße in js/paper.js); Zeilen stehen genau auf Linien, Karos bzw. Punktreihen.
 export const PAPERS = PAPER_KINDS;
@@ -78,7 +79,19 @@ export function options(s = current()) {
   };
 }
 
-// Beispieltexte zum Ausprobieren (Knöpfe über dem Textfeld)
+// Drei Fächer als Beispiel auf dem Blatt: Überschrift, eine Zeile Abstand, Text. Die Überschriften bekommen einen Textmarker.
+const FAECHER = [
+  { id: 'mathe', text: 'Mathe – Terme und Gleichungen\nBinomische Formel: (a+b)^2 = a² + 2ab + b²\nWurzeln: √(144) = 12 und √(a²+b²) = c\nBruch kürzen: (x^2+6x+9)/(x^2-9) = (x+3)/(x-3)\nProbe mit x = 5: 64/16 = 4 und 8/2 = 4\nGleichung: 3x + 7 = 22, also 3x = 15 und x = 5' },
+  { id: 'deutsch', text: 'Deutsch – Erörterung\n„Sollten Hausaufgaben abgeschafft werden?“ Viele Schülerinnen und Schüler sagen, dass sie nach der Schule müde sind und kaum Zeit für Sport, Musik oder Freunde haben. Andere meinen, gerade das Üben zu Hause helfe, den Stoff wirklich zu verstehen. Außerdem merken Lehrkräfte an den Aufgaben, wo es noch hakt. Meiner Meinung nach sollten Hausaufgaben bleiben, aber kürzer und sinnvoller werden.' },
+  { id: 'spanisch', text: 'Spanisch – Mi familia\n¡Hola! Me llamo Lena y tengo quince años. Vivo en Múnich con mis padres y mi hermano pequeño. Los fines de semana jugamos al fútbol en el parque. ¿Y tú? ¿Cuántos años tienes? Mañana vamos a la playa, porque hace mucho sol.\nel niño – das Kind · la canción – das Lied · el árbol – der Baum' },
+];
+// Oben mittig „Lernzettel“ mit Unterstrich, darunter die drei Fächer
+const BEISPIEL_LINES = ['Lernzettel'];
+for (const f of FAECHER) {
+  const [head, ...rest] = f.text.split('\n');
+  BEISPIEL_LINES.push('', head, '', ...rest);
+}
+const BEISPIEL = BEISPIEL_LINES.join('\n');
 const TEMPLATES = {
   "Brief": "Liebe Oma,\n\nvielen Dank für das tolle Geschenk! Ich habe mich riesig gefreut und trage den Schal fast jeden Tag. Bei uns ist alles gut, nur das Wetter könnte schöner sein.\n\nIch hoffe, wir sehen uns bald wieder.\n\nGanz liebe Grüße\ndeine Mia",
   "Notizen": "Biologie – Fotosynthese\n\n- Pflanzen wandeln Lichtenergie in chemische Energie um\n- Ort: Chloroplasten in den Blattzellen\n- Ausgangsstoffe: Wasser und Kohlenstoffdioxid\n- Produkte: Traubenzucker und Sauerstoff\n\nMerke: ohne Licht keine Fotosynthese!",
@@ -100,13 +113,53 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
     pageSize: () => { const o = options(); return [o.pageW, o.pageH]; },
     // Beim Radieren flüssig, danach scharf. Läuft gerade das Abspielen, würde render() die Seite überspringen
     // (z. B. wenn die gespeicherten Striche erst währenddessen geladen sind): darum zuerst beenden
-    redraw: i => { stopAnim(); if (i === undefined) render(); else renderSoon(); },
+    redraw: (i, rect) => { stopAnim(); if (i === undefined) render(); else paintSoon(i, rect); },
     pageCanvas: i => pagesEl.children[i]?.firstChild,
-    setLook: (key, value) => setLook(key, value),
     // Die Schrift ist radierbar (nicht das Beispiel bei leerem Feld): Radierstellen bleiben am Ort, auch wenn sich der Text ändert
     text: i => (input.value.trim() && shownPages?.[i] ? { items: shownPages[i].items, size: options().penSize } : null),
   });
   let shownPages = null; // zuletzt gesetzte Seiten der Vorschau
+  // Beim Schreiben und Radieren nur die eine Seite neu malen, mit dem schon gesetzten Text (kein neues Layout):
+  // höchstens einmal pro Bild, sonst ruckelt der Radierer auf dem iPad
+  // rect [x0, y0, x1, y1] in mm: nur dieser Ausschnitt hat sich geändert (beim Radieren ein kleiner Fleck statt der ganzen Seite)
+  const paintQueue = new Map(); // Seite → Ausschnitt oder null (ganze Seite)
+  let paintRaf = 0;
+  function paintSoon(i, rect = null) {
+    const had = paintQueue.get(i);
+    paintQueue.set(i, paintQueue.has(i) && (!had || !rect) ? null
+      : had ? [Math.min(had[0], rect[0]), Math.min(had[1], rect[1]), Math.max(had[2], rect[2]), Math.max(had[3], rect[3])] : rect);
+    paintRaf ||= requestAnimationFrame(() => {
+      paintRaf = 0;
+      for (const [k, r] of paintQueue) paintPage(k, r);
+      paintQueue.clear();
+    });
+  }
+  function paintPage(i, rect = null) {
+    const canvas = pagesEl.children[i]?.firstChild, laid = shownPages?.[i];
+    if (!canvas?.width || !laid) return render();
+    const s = current(), o = options(s), k = canvas.width / o.pageW, ctx = canvas.getContext('2d');
+    let items = input.value.trim() ? ink.eraseText(i, laid.items, o.penSize) : laid.items;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (rect) {
+      // auf ganze Pixel runden, sonst bleiben am Rand halbe Pixel alter Schrift stehen
+      const x = Math.max(0, Math.floor(rect[0] * k)), y = Math.max(0, Math.floor(rect[1] * k));
+      const w = Math.min(canvas.width, Math.ceil(rect[2] * k)) - x, h = Math.min(canvas.height, Math.ceil(rect[3] * k)) - y;
+      if (w <= 0 || h <= 0) return ctx.restore();
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.clip();
+      ctx.clearRect(x, y, w, h);
+      const pad = 2 * o.xHeight; // Schwünge und Strichbreite ragen über den Rahmen hinaus
+      items = items.filter(it => { const b = itemBox(it, pad); return b[0] < rect[2] && b[2] > rect[0] && b[1] < rect[3] && b[3] > rect[1]; });
+    } else ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    if (exportPaper()) drawPaper(ctx, o);
+    drawPage(ctx, { items, lines: laid.lines }, inkColor(s), o.penSize, o.pen);
+    ink.draw(ctx, k, i);
+    ctx.restore();
+    ink.done(i);
+  }
   loadKey('schreiben-striche').then(raw => ink.load(raw)).catch(() => {});
   // Fehlende Zeichen: erkennen (rot, Hinweis), dann auf Knopfdruck mit Vorschlag ersetzen
   const fixBtn = $('fix-missing');
@@ -397,14 +450,14 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
   $('play').addEventListener('click', () => { closePops(); stopAnim(); playNext = true; render(); });
 
   // Leeres Feld: ein kurzes Beispiel auf dem Blatt, damit man sieht, was passiert (Export bleibt leer)
-  const shownText = () => input.value.trim() ? input.value : 'Hallo! So sieht dein Text in Handschrift aus.';
+  const shownText = () => input.value.trim() ? input.value : BEISPIEL;
 
   function render({ quick = false } = {}) {
     if (!quick) clearTimeout(fullTimer);
     if (!pagesEl.clientWidth) return; // Tab nicht sichtbar
     if (karoPruefen()) return; // Papier gewechselt, das zeichnet neu
     const s = current(), o = options(s);
-    const result = layout(shownText(), profile, o, seed);
+    const result = layout(shownText(), profile, o, seed, { marks: input.value.trim() ? null : [0] });
     const color = inkColor(s);
     // Beim Ziehen eines Reglers in einfacher Auflösung zeichnen (4× weniger Pixel am iPad), danach scharf
     const dpr = quick ? 1 : (window.devicePixelRatio || 1);
@@ -689,11 +742,5 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
     setText(mode === 'append' && input.value.trim() ? input.value.replace(/\s+$/, '') + '\n\n' + text : text);
   }
   // Eine Einstellung von außen setzen (z. B. Stift im Blatt); Stil-Werte landen wie beim Regler in der Vorlage
-  const setLook = (key, value) => {
-    if (STYLE_SLIDERS.some(x => x.key === key)) setSetting('styles', withStyleValue(current(), key, value));
-    else setSetting(key, value);
-    syncControls();
-    render();
-  };
-  return { render, sync: () => { syncControls(); render(); }, setLook, getSeed: () => seed, getText: () => input.value, insertText };
+  return { render, sync: () => { syncControls(); render(); }, getSeed: () => seed, getText: () => input.value, insertText };
 }

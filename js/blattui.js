@@ -20,8 +20,7 @@ const linesShown = () => { try { return localStorage.getItem('blatt-linien') !==
 const newSeed = () => Math.floor(Math.random() * 2 ** 31);
 const uid = () => Math.random().toString(36).slice(2, 10);
 
-// look.setLook(key, wert): Stift, Tinte und Dicke über dieselben Einstellungen wie die Leiste setzen (gemeinsam mit der Schrift)
-export function initBlatt(profile, look) {
+export function initBlatt(profile) {
   const $ = id => document.getElementById(id);
   const stage = $('sheet-pages'), statusEl = $('sheet-status'), info = $('sheet-info');
   const editor = $('field-editor'), textEl = $('field-text'), autoEl = $('field-auto');
@@ -547,7 +546,6 @@ export function initBlatt(profile, look) {
     pageSize: i => [sheet.pages[i].w, sheet.pages[i].h],
     redraw: i => (i === undefined ? renderAll() : renderPage(i)),
     pageCanvas: i => views[i]?.canvas,
-    setLook: look.setLook,
     onTool: t => {
       drawMode = t === 'textfeld';
       if (drawMode) statusEl.textContent = 'Auf dem Blatt ein Rechteck aufziehen, wo die Antwort hin soll.';

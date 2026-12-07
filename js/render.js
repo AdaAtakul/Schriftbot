@@ -19,6 +19,20 @@ export function drawPaper(ctx, o) {
 }
 
 export function drawPage(ctx, page, color, size = PEN_SIZE, pen) {
+  // Unterstriche unter Überschriften (Lernzettel): dunkel wie die Schrift, unter dem Text
+  if (page.lines?.length) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(27, 27, 27, 0.85)';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const l of page.lines) {
+      ctx.lineWidth = l.w;
+      ctx.beginPath();
+      l.pts.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
   for (const it of page.items) {
     ctx.save();
     ctx.translate(it.x, it.y);
@@ -69,7 +83,7 @@ export function animatePage(ctx, page, color, size = PEN_SIZE, pen, maxMs = 1550
       total += dur + GAP;
     }
   }
-  drawPage(ctx, { items: page.items.filter(it => it.missing) }, color, size, pen); // rote Lücken stehen sofort da
+  drawPage(ctx, { items: page.items.filter(it => it.missing), lines: page.lines }, color, size, pen); // rote Lücken und Markierungen stehen sofort da
   const duration = total / Math.max(1.5, total / maxMs);
   // Papier (und rote Lücken) einmal merken: jedes Bild zeichnet die Schrift neu darüber, mit Deckkraft und Größe
   const base = ctx.getTransform(), bg = document.createElement('canvas');

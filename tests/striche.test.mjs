@@ -1,6 +1,6 @@
 // Selbsttest für eigene Striche auf dem Blatt: node tests/striche.test.mjs
 import assert from 'node:assert/strict';
-import { makeStroke, cleanStrokes, hitStroke, eraseWhole, erasePrecise, eraseText, history, toItems } from '../js/striche.js';
+import { makeStroke, cleanStrokes, hitStroke, eraseWhole, erasePrecise, eraseText, itemBox, history, toItems } from '../js/striche.js';
 
 const look = { pen: 'kugel', color: '#1f4fbf', w: 0.4 };
 const line = (page, y = 10) => makeStroke(page, Array.from({ length: 21 }, (_, i) => [i, y, 0.5, i * 10]), look);
@@ -129,5 +129,11 @@ assert.notEqual(eraseText(turned, [{ ...mark, pts: [[10, 12]] }], 0.1), turned, 
 // Fehlende Zeichen bleiben unberührt
 const miss = [{ x: 10, y: 10, s: 2, w: 3, missing: 'ß' }];
 assert.equal(eraseText(miss, [mark], 0.1), miss);
+
+// Rahmen auf der Seite (für das Neuzeichnen nur eines Ausschnitts): Strich 10–18 mm, gedreht senkrecht 10–18 mm
+assert.deepEqual(itemBox(glyph), [10, 10, 18, 10]);
+assert.deepEqual(itemBox(glyph, 1), [9, 9, 19, 11]);
+const tb = itemBox(turned[0]).map(v => Math.round(v * 1000) / 1000);
+assert.deepEqual(tb, [10, 10, 10, 18]);
 
 console.log('striche: alles ok');

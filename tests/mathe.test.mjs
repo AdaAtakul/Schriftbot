@@ -53,3 +53,14 @@ for (const t of ['3 + 4 = 7', 'Aufgabe 1:\nx² + 2x = 0\nx = 0', 'a^(n+1)', '5 �
 for (const t of ['', 'Liebe Oma,\nam 12/05/2026 komme ich.', 'Siehe Seite 3-4', 'Hallo\nwie geht es dir?\nIch habe 2 Katzen.',
   'Sehr geehrte Frau Becker,\n\nleider konnte Mia nicht kommen.\nDanke.\nPS: 2 + 2 = 4']) assert.ok(!istMathe(t), JSON.stringify(t));
 console.log('OK – Mathe');
+
+// Wurzel ohne eigenes √ in der Schrift: ein v mit Strich darüber, kein rotes Kästchen
+{
+  const pw = emptyProfile();
+  for (const c of 'v-0123456789') variantsOf(pw, c).forEach(v => v.push([[0.2, 0, 0.5, 0], [0.9, -1, 0.5, 10]]));
+  const miss = layout('√9', pw, { ...DEFAULTS, chaos: 0 }).pages[0].items.filter(it => it.missing);
+  assert.equal(miss.length, 0, 'Wurzel fehlt nicht');
+  const withMark = layout('√9', pw, { ...DEFAULTS, chaos: 0 }).pages[0].items;
+  assert.ok(withMark.some(it => it.over || (it.strokes && it.strokes.length)), 'Zeichen gesetzt');
+}
+console.log('OK – Wurzel');
