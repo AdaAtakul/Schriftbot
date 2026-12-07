@@ -14,13 +14,14 @@ const FILL = 'Du hilfst, ein Arbeitsblatt auszufüllen. Du bekommst die Seiten a
   'Finde jede freie Stelle, an die eine Antwort geschrieben werden soll: Linien, Lücken in Sätzen (auch mehrere in einer Zeile), Kästen. ' +
   'Gib für jede Stelle einen Eintrag zurück: page (Seitennummer ab 1), box_2d [ymin, xmin, ymax, xmax] der freien Stelle (nicht der Frage), ' +
   'normiert auf 0 bis 1000 der Seite, und text: die Antwort, bei Lückensätzen nur das fehlende Wort oder die fehlenden Wörter, ' +
-  'so dass der Satz grammatisch passt (kein Punkt am Ende, wenn der Satz danach weitergeht). Fülle jede Stelle aus, text ist nie leer. ' +
-  'Nutze vor allem das Material. Steht die Antwort weder auf dem Blatt noch im Material (z. B. ein fehlendes Organigramm), ' +
-  'schreibe die wahrscheinlichste passende Antwort. Bei zwei Lücken in einer Aufgabe gehört in jede Lücke ein eigener Eintrag. ' +
-  'Felder für Name, Datum, Klasse oder Unterschrift lässt du weg. ' + RULES;
-// Festes Antwortformat (JSON Schema), damit die KI die Liste nicht anders verpackt
+  'so dass der Satz grammatisch passt (kein Punkt am Ende, wenn der Satz danach weitergeht). Nutze vor allem das Material. ' +
+  'Steht die Antwort weder auf dem Blatt noch im Material (z. B. Namen aus einem fehlenden Organigramm), rate nicht: gib die Stelle mit leerem text zurück. Bei zwei Lücken in einer Aufgabe gehört in jede Lücke ein eigener Eintrag. ' +
+  'Felder für Name, Datum, Klasse oder Unterschrift lässt du weg. ' + 'Gib zu jeder Antwort in quelle an, woher sie stammt: „blatt“ (steht so auf dem Blatt), „material“ (steht im mitgeschickten Material) oder „unbekannt“ (weder noch, also geraten). ' + RULES;
+// Festes Antwortformat (JSON Schema), damit die KI die Liste nicht anders verpackt.
+// quelle: Mistral rät trotz Anweisung; mit der Pflichtangabe kennzeichnet es geratene Antworten, die App verwirft sie.
+const QUELLE = { type: 'string', enum: ['blatt', 'material', 'unbekannt'] };
 const SCHEMA = { type: 'array', items: { type: 'object', properties: {
-  page: { type: 'integer' }, box_2d: { type: 'array', items: { type: 'integer' } }, text: { type: 'string' } }, required: ['page', 'box_2d', 'text'] } };
+  page: { type: 'integer' }, box_2d: { type: 'array', items: { type: 'integer' } }, text: { type: 'string' }, quelle: QUELLE }, required: ['page', 'box_2d', 'text', 'quelle'] } };
 // Mit gefundenen Antwortlinien: Die KI muss die Stellen nicht selbst suchen, nur die nummerierten Linien beantworten.
 // Ohne „weitere“ Stellen: Mistral setzte dort im Test nur Felder an falsche Stellen.
 const FILL_MARKS = 'Du hilfst, ein Arbeitsblatt auszufüllen. Du bekommst die Seiten als Bilder und optional Material. ' +
@@ -28,13 +29,20 @@ const FILL_MARKS = 'Du hilfst, ein Arbeitsblatt auszufüllen. Du bekommst die Se
   'nr und text, also was auf diese Linie geschrieben wird – bei Lückensätzen nur die fehlenden Wörter, so dass der Satz grammatisch passt ' +
   '(kein Punkt am Ende, wenn der Satz danach weitergeht). Ist eine markierte Linie keine Stelle für eine Antwort (Trennlinie, Kopfzeile, Unterstreichung) ' +
   'oder ein Feld für Name, Datum, Klasse oder Unterschrift, gib text leer zurück. Passt die Antwort auf eine Linie, bleiben die weiteren Linien ' +
-  'derselben Aufgabe leer. Sonst ist text nie leer: Nutze vor allem das Material; steht die Antwort weder auf dem Blatt noch im Material ' +
-  '(z. B. ein fehlendes Organigramm), schreibe die wahrscheinlichste passende Antwort. ' + RULES;
+  'derselben Aufgabe leer. Nutze vor allem das Material. ' +
+  'Steht die Antwort weder auf dem Blatt noch im Material (z. B. Namen aus einem fehlenden Organigramm), rate nicht: lass text leer. Schreibe nie nur eine Anrede wie „Herr“ oder „Frau“ ohne Namen. ' + 'In fehlt nennst du kurz das Material, auf das die Aufgaben verweisen (z. B. „Organigramm der PEPP GmbH“, ein Text, eine Tabelle, eine Buchseite), wenn es weder auf dem Blatt abgedruckt ist noch mitgeschickt wurde; sonst bleibt fehlt leer. ' + 'Gib zu jeder Antwort in quelle an, woher sie stammt: „blatt“ (steht so auf dem Blatt), „material“ (steht im mitgeschickten Material) oder „unbekannt“ (weder noch, also geraten). ' + RULES;
 const SCHEMA_MARKS = { type: 'object', properties: {
-  antworten: { type: 'array', items: { type: 'object', properties: { nr: { type: 'integer' }, text: { type: 'string' } }, required: ['nr', 'text'] } } },
-  required: ['antworten'] };
+  antworten: { type: 'array', items: { type: 'object', properties: { nr: { type: 'integer' }, text: { type: 'string' }, quelle: QUELLE }, required: ['nr', 'text', 'quelle'] } }, fehlt: { type: 'string' } },
+  required: ['fehlt', 'antworten'] };
 const FIELD = 'Du hilfst, eine einzelne Stelle auf einem Arbeitsblatt auszufüllen. Du bekommst die Seite als Bild, die Lage der Stelle ' +
-  '(box_2d: ymin, xmin, ymax, xmax, normiert 0 bis 1000) und optional Material. Antworte nur mit dem Text, der an diese Stelle gehört. Steht die Antwort weder auf dem Blatt noch im Material, schreibe die wahrscheinlichste passende Antwort. ' + RULES;
+  '(box_2d: ymin, xmin, ymax, xmax, normiert 0 bis 1000) und optional Material. Antworte nur mit dem Text, der an diese Stelle gehört. Steht die Antwort weder auf dem Blatt noch im Material, rate nicht und antworte nur mit einem Fragezeichen: ? ' + RULES;
+
+// Geratene Antworten leeren: „unbekannt“, und „material“ ohne mitgeschicktes Material
+export function dropGuesses(answer, hasMaterial) {
+  const clean = a => (a && (a.quelle === 'unbekannt' || (a.quelle === 'material' && !hasMaterial)) ? { ...a, text: '' } : a);
+  if (Array.isArray(answer)) return answer.map(clean);
+  return Array.isArray(answer?.antworten) ? { ...answer, antworten: answer.antworten.map(clean) } : answer;
+}
 
 const kindOf = mime => (mime === 'application/pdf' ? 'pdf' : mime.startsWith('image/') ? 'image' : 'text');
 const ICON = { pdf: 'i-file', image: 'i-image', text: 'i-clipboard' };
@@ -199,18 +207,26 @@ export function initKiBlatt({ ai, insertIntoField }) {
     step(marks.length ? `Die KI beantwortet ${marks.length} Lücken …` : 'Die KI liest das Blatt …');
     // Ohne Linien weiß man die Zahl der Lücken nicht: ein Blatt dann wie 15 Lücken schätzen
     track(estimate(marks.length || 15, sheet.length / 2, material.filter(m => m.on).length));
-    const answer = marks.length
+    const answer = dropGuesses(marks.length
       ? await generate({ system: FILL_MARKS, parts, schema: SCHEMA_MARKS, temperature: 0.3, signal, onRetry })
-      : await generate({ system: FILL, parts, schema: SCHEMA, temperature: 0.3, signal, onRetry });
+      : await generate({ system: FILL, parts, schema: SCHEMA, temperature: 0.3, signal, onRetry }), material.some(m => m.on));
+    // Verweist das Blatt auf Material, das nicht mitgeschickt wurde, wären die Antworten geraten: nichts eintragen
+    const missing = String(answer?.fehlt ?? '').trim();
+    if (missing && !material.some(m => m.on)) {
+      return `Für dieses Blatt fehlt Material: ${missing}. Häng es unter „Material“ an (Foto, PDF oder Text) und tippe dann erneut auf „Alles ausfüllen“. Ohne es würde die KI nur raten.`;
+    }
     const { filled, empty } = ai.addAiFields(answer, marks.length ? marks : undefined);
+    const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
+    const open = marks.length ? new Set((answer?.antworten || []).filter(a => a?.nr >= 1 && a.nr <= marks.length && !String(a.text ?? '').trim()).map(a => a.nr)).size : 0;
+    const tip = !open ? '' : ` ${n(open, 'Lücke', 'Lücken')} leer gelassen, weil die Antwort nicht auf dem Blatt ` +
+      (material.some(m => m.on) ? 'oder im Material steht.' : 'steht. Häng passendes Material an (z. B. ein Organigramm).');
     if (!filled && !empty) {
+      if (open) return 'Keine Antwort eingetragen.' + tip;
       console.warn('KI-Antwort ohne verwertbare Felder:', answer); // zur Fehlersuche
       const got = (marks.length ? answer?.antworten : answer)?.length || 0;
       return got ? `Die KI hat ${got} Einträge geschickt, aber keiner passte zu einer Stelle auf dem Blatt. Versuch es noch einmal.`
         : 'Die KI hat keine Antworten geliefert. Versuch es noch einmal oder tippe auf eine Stelle und nutze „KI-Antwort“.';
     }
-    const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
-    const tip = material.some(m => m.on) ? '' : ' Tipp: Häng fehlendes Material (z. B. ein Organigramm) an, dann stimmen die Antworten.';
     return [filled && `${n(filled, 'Antwort', 'Antworten')} eingetragen`, empty && `${n(empty, 'Feld', 'Felder')} leer`]
       .filter(Boolean).join(' · ') + ' – bitte prüfen.' + tip;
   }));
@@ -223,6 +239,7 @@ export function initKiBlatt({ ai, insertIntoField }) {
     const parts = [...await sheetParts(f.page), ...await materialParts(), textPart(`Stelle: Seite ${f.page}, box_2d ${JSON.stringify(f.box_2d)}. ${task}`)];
     const out = cleanAnswerText(await generate({ system: FIELD, parts, temperature: how === 'neu' ? 0.9 : 0.4, signal }));
     if (!out) throw new Error('Die KI hat keinen Text geliefert. Versuch es noch einmal.');
+    if (/^\?+$/.test(out)) throw new Error('Die Antwort steht weder auf dem Blatt noch im Material. Häng passendes Material an (z. B. ein Organigramm) und versuch es noch einmal.');
     insertIntoField(out);
     return 'Antwort eingetragen (Beta) – bitte prüfen.';
   });

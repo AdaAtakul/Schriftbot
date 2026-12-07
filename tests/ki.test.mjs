@@ -63,3 +63,13 @@ await assert.rejects(K.generate({ system: 's', parts: [K.textPart('x')] }), /kei
 globalThis.fetch = async () => { throw new TypeError('Failed to fetch'); };
 await assert.rejects(K.generate({ system: 's', parts: [K.textPart('x')] }), /Keine Verbindung/);
 console.log('OK – KI');
+
+// Geratene Antworten der KI werden geleert (Lücke bleibt frei), echte bleiben
+{
+  const { dropGuesses } = await import('../js/kiblatt.js');
+  const a = { antworten: [{ nr: 1, text: 'Frau Müller', quelle: 'unbekannt' }, { nr: 2, text: 'zwei', quelle: 'blatt' }, { nr: 3, text: 'Herr Peters', quelle: 'material' }] };
+  assert.deepEqual(dropGuesses(a, false).antworten.map(x => x.text), ['', 'zwei', '']);
+  assert.deepEqual(dropGuesses(a, true).antworten.map(x => x.text), ['', 'zwei', 'Herr Peters']);
+  assert.deepEqual(dropGuesses([{ text: 'x', quelle: 'unbekannt' }, { text: 'y' }], true).map(x => x.text), ['', 'y']);
+  console.log('OK – geratene Antworten verworfen');
+}
