@@ -2,7 +2,7 @@
 import { layout, lineMetrics, DEFAULTS } from './layout.js';
 import { drawPage, drawPaper, animatePage } from './render.js';
 import { paperShapes } from './paper.js';
-import { getSettings, setSetting, saveProfile, activeProfile } from './storage.js';
+import { getSettings, setSetting, saveProfile, activeProfile, loadKey } from './storage.js';
 import { equalize, progress } from './profile.js';
 import { PEN_SIZE, PENS, penColor } from './ink.js';
 import { buildPdf, buildPng, shareFiles } from './export.js';
@@ -12,6 +12,7 @@ import { PRESETS, DEFAULT_STYLE, START_LOOK, styleValues, isModified, withStyleV
 import { ask, info } from './dialog.js';
 import { ersetzeFehlende, istMathe } from './einfuegen.js';
 import { kiZeichen } from './kizeichen.js';
+import { initInk } from './inkui.js';
 
 // Papier wie in GoodNotes (Maße in js/paper.js); Zeilen stehen genau auf Linien, Karos bzw. Punktreihen.
 export const PAPERS = PAPER_KINDS;
@@ -89,6 +90,24 @@ const TEMPLATES = {
 export function initSchreiben(profile, onProfileChanged = () => {}) {
   const $ = id => document.getElementById(id);
   const input = $('text-input'), pagesEl = $('pages'), statusEl = $('schreiben-status');
+  // Eigene Striche mit Stift und Radierer (js/inkui.js); bleiben auf ihrer Seite, auch wenn sich der Text verschiebt
+  const ink = initInk({
+    host: $('write-ink'),
+    stage: pagesEl,
+    tools: ['auswahl', 'stift', 'radierer'],
+    storageKey: 'schreiben-striche',
+    active: () => !$('view-schreiben').hidden,
+    pageSize: () => { const o = options(); return [o.pageW, o.pageH]; },
+    // Beim Radieren flüssig, danach scharf. Läuft gerade das Abspielen, würde render() die Seite überspringen
+    // (z. B. wenn die gespeicherten Striche erst währenddessen geladen sind): darum zuerst beenden
+    redraw: i => { stopAnim(); if (i === undefined) render(); else renderSoon(); },
+    pageCanvas: i => pagesEl.children[i]?.firstChild,
+    setLook: (key, value) => setLook(key, value),
+    // Die Schrift ist radierbar (nicht das Beispiel bei leerem Feld): Radierstellen bleiben am Ort, auch wenn sich der Text ändert
+    text: i => (input.value.trim() && shownPages?.[i] ? { items: shownPages[i].items, size: options().penSize } : null),
+  });
+  let shownPages = null; // zuletzt gesetzte Seiten der Vorschau
+  loadKey('schreiben-striche').then(raw => ink.load(raw)).catch(() => {});
   // Fehlende Zeichen: erkennen (rot, Hinweis), dann auf Knopfdruck mit Vorschlag ersetzen
   const fixBtn = $('fix-missing');
   let missingNow = [];
@@ -397,9 +416,19 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
 
     // Vorhandene Canvas wiederverwenden, damit die Vorschau beim Tippen nicht flackert.
     while (pagesEl.children.length > result.pages.length) pagesEl.lastChild.remove();
-    result.pages.forEach((page, i) => {
-      let canvas = pagesEl.children[i];
-      if (!canvas) pagesEl.append(canvas = document.createElement('canvas'));
+    shownPages = result.pages;
+    result.pages.forEach((laid, i) => {
+      const page = input.value.trim() ? { ...laid, items: ink.eraseText(i, laid.items, o.penSize) } : laid; // Radierstellen
+      // Je Seite: Canvas mit Papier und Schrift, darüber die Zeichenfläche für eigene Striche
+      let wrap = pagesEl.children[i];
+      if (!wrap) {
+        wrap = document.createElement('div');
+        wrap.className = 'page-wrap';
+        wrap.append(document.createElement('canvas'));
+        pagesEl.append(wrap);
+        ink.attach(i, wrap);
+      }
+      const canvas = wrap.firstChild;
       canvas.className = 'page';
       canvas.style.width = cssW + 'px';
       canvas.style.height = cssW * o.pageH / o.pageW + 'px';
@@ -421,11 +450,15 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
       if (withPaper) drawPaper(ctx, o);
       if (playNext && !quick && !anim && isVisible(canvas) && progress(profile).done > 0) {
         playNext = false;
+        ink.draw(ctx, dpr * pxPerMm, i); // eigene Striche schon vor dem Abspielen zeigen
+        ink.done(i);
         anim = { key, index: i, cancel: animatePage(ctx, page, color, o.penSize, o.pen) };
         setTimeout(() => { if (anim?.key === key) anim = null; }, 6000); // spätestens dann ist sie fertig
         return;
       }
       drawPage(ctx, page, color, o.penSize, o.pen);
+      ink.draw(ctx, dpr * pxPerMm, i); // eigene Striche über der Schrift
+      ink.done(i);
     });
 
     pageCount = result.pages.length;
@@ -492,7 +525,7 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
   // Ganzen Text löschen (mit Rückfrage) oder durch eine Claude-Antwort ersetzen;
   // der vorherige Text ist bis zum nächsten Tippen wiederherstellbar
   const del = $('text-delete'), restore = $('text-restore');
-  let previous = null;
+  let previous = null, previousStrokes = null; // Striche gehen beim Löschen des Textes mit und kommen mit ihm zurück
   // „KI-Zeichen entfernen“ erscheint nur, wenn der Text solche Zeichen enthält; danach zurückholbar wie beim Löschen
   const kiBtn = $('ki-clean');
   const syncDelete = () => { del.disabled = !input.value.trim(); kiBtn.hidden = kiZeichen(input.value) === input.value; };
@@ -503,6 +536,7 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
   const setText = text => { input.value = text; setSetting('text', text); syncDelete(); render(); };
   const keepPrevious = label => {
     previous = input.value;
+    previousStrokes = null;
     restore.lastChild.textContent = label;
     restore.hidden = false;
   };
@@ -511,19 +545,21 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
     const n = input.value.trim().split(/\s+/).length;
     if (!await ask(`Den ganzen Text löschen (${n} ${n === 1 ? 'Wort' : 'Wörter'})?`, { ok: 'Löschen', danger: true })) return;
     keepPrevious('Gelöschten Text wiederherstellen');
+    if (ink.strokes().length) { previousStrokes = ink.strokes(); ink.set([]); }
     setText('');
   });
   restore.addEventListener('click', () => {
     if (previous == null) return;
     setText(previous);
-    previous = null;
+    if (previousStrokes) ink.set(previousStrokes);
+    previous = previousStrokes = null;
     restore.hidden = true;
   });
   syncDelete();
 
   input.addEventListener('input', () => {
     syncDelete();
-    if (previous != null) { previous = null; restore.hidden = true; } // neu getippt → nicht mehr zurückholen
+    if (previous != null) { previous = previousStrokes = null; restore.hidden = true; } // neu getippt → nicht mehr zurückholen
     clearTimeout(timer);
     timer = setTimeout(() => { setSetting('text', input.value); render(); }, 120);
   });
@@ -596,6 +632,7 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
     if (!input.value.trim()) return info('Bitte zuerst Text eingeben.');
     const s = current(), o = options(s);
     const result = layout(input.value, profile, o, seed);
+    result.pages.forEach((pg, i) => { pg.items = [...ink.eraseText(i, pg.items, o.penSize), ...ink.items(i)]; }); // Radierstellen und eigene Striche mit exportieren
     const miss = result.missing.filter(ch => ch !== ' ');
     if (miss.length && !await ask(`Diese Zeichen hast du noch nicht aufgenommen: ${miss.join(' ')}\n\nSie erscheinen im Export als rote Kästchen. Nimm sie am besten erst unter „Eigene Schrift“ auf.`, { title: 'Zeichen fehlen', ok: 'Trotzdem exportieren', cancel: 'Abbrechen' })) return;
 
@@ -651,5 +688,12 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
     if (input.value.trim()) keepPrevious('Vorherigen Text wiederherstellen');
     setText(mode === 'append' && input.value.trim() ? input.value.replace(/\s+$/, '') + '\n\n' + text : text);
   }
-  return { render, sync: () => { syncControls(); render(); }, getSeed: () => seed, getText: () => input.value, insertText };
+  // Eine Einstellung von außen setzen (z. B. Stift im Blatt); Stil-Werte landen wie beim Regler in der Vorlage
+  const setLook = (key, value) => {
+    if (STYLE_SLIDERS.some(x => x.key === key)) setSetting('styles', withStyleValue(current(), key, value));
+    else setSetting(key, value);
+    syncControls();
+    render();
+  };
+  return { render, sync: () => { syncControls(); render(); }, setLook, getSeed: () => seed, getText: () => input.value, insertText };
 }

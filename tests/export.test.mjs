@@ -49,3 +49,11 @@ assert.ok(slips.pages.flatMap(pg => pg.items).some(it => it.strike));
 const slipPdf = Buffer.from(await buildPdf(slips, { ...o, penSize: 0.13 }, '#1f4fbf', true).arrayBuffer()).toString('latin1');
 assert.ok(slipPdf.startsWith('%PDF-'));
 console.log('Schreibfehler OK');
+
+// Eigene Striche auf dem Blatt: Breite und Stift kommen aus dem Item, nicht aus den Einstellungen
+const own = size => ({ x: 0, y: 0, s: 1, strokes: [[[0, 0, 0.5], [10, 0, 0.5]]], size, pen: 'kugel' });
+const tall = it => { const ys = itemPolygons(it, 0.05, 'filz')[0].map(p => p[1]); return Math.max(...ys) - Math.min(...ys); };
+assert.ok(tall(own(1)) > 3 * tall(own(0.2)), `Breite je Strich: ${tall(own(1))} vs ${tall(own(0.2))}`);
+const ownPdf = Buffer.from(await buildPdf({ pages: [{ size: [210, 297], items: [{ ...own(0.4), color: '#ff0000' }] }] }, o, '#1f4fbf', false).arrayBuffer()).toString('latin1');
+assert.ok(ownPdf.startsWith('%PDF-'));
+console.log('Eigene Striche OK');

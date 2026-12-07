@@ -1519,3 +1519,52 @@ button.pill { border-radius: 10px; }
 @media (max-width: 700px) { .view-schreiben:not([hidden]) { flex: 1 0 auto; } }
 /* Monogramm bleibt immer sichtbar; auf iPad hochkant wird nur der Name ausgeblendet (Regel „.brand span“ oben) */
 .brand .brand-mark { position: static; width: 28px; height: 28px; overflow: visible; clip-path: none; }
+
+/* Werkzeugleiste auf dem Blatt (Auswählen, Textfeld, Stift, Radierer); steht über dem Scrollbereich der Seiten */
+.ink-bar-wrap { position: relative; z-index: 7; display: flex; justify-content: center; padding: 12px 12px 0; pointer-events: none; container-type: inline-size; } /* über dem Scrollbereich: bleibt sichtbar, verdeckt nie die Seite */
+.ink-bar { position: relative; pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; max-width: 100%; padding: 5px;
+  border-radius: 16px; background: var(--panel); border: 1px solid var(--border); box-shadow: var(--shadow-2); }
+.ink-group, .ink-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.ink-opts[hidden] { display: none; }
+/* Optionen von Stift und Radierer schweben unter der Leiste über der Seite: so springt die Seite beim Werkzeugwechsel nicht */
+.ink-opts { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100cqw - 24px);
+  justify-content: center; padding: 6px; border-radius: 16px; background: var(--panel); border: 1px solid var(--border); box-shadow: var(--shadow-2); }
+.ink-bar button { min-height: 44px; min-width: 44px; padding: 0 10px; border-radius: 10px; background: transparent; color: var(--ink); font-size: 0.824rem; font-weight: 500; }
+.ink-bar button:hover:not(:disabled):not([aria-pressed="true"]) { background: var(--accent-soft); } /* gewähltes Werkzeug bleibt dunkel */
+.ink-bar button[aria-pressed="true"] { background: var(--accent-fill); color: var(--on-accent); }
+.ink-bar button:disabled { color: var(--muted); opacity: .5; }
+.ink-bar .icon { width: 20px; height: 20px; }
+.ink-bar .ink-swatch { min-width: 32px; width: 32px; min-height: 32px; height: 32px; margin: 6px; position: relative; padding: 0; border-radius: 50%; background: var(--c); }
+.ink-bar .ink-swatch::after { content: ""; position: absolute; inset: -9px; } /* Tippfläche 44 × 44 px (6 px Rand + 3 px Rahmen), sichtbar bleibt der 32-px-Kreis */
+.ink-bar .ink-swatch[aria-pressed="true"] { background: var(--c); }
+.ink-dot { display: block; width: var(--d); height: var(--d); border-radius: 50%; background: currentColor; }
+.ink-dot.ring { background: transparent; border: 1.5px solid currentColor; }
+/* Popover: Pfeil zum Knopf des aktiven Werkzeugs (--ax aus inkui.js) */
+.ink-opts::before { content: ""; position: absolute; top: -7px; left: var(--ax, 50%); width: 12px; height: 12px; margin-left: -6px; transform: rotate(45deg);
+  background: var(--panel); border: 1px solid var(--border); border-right: 0; border-bottom: 0; border-radius: 3px 0 0 0; }
+.ink-bar [data-tool] { position: relative; }
+/* Aktuelle Farbe am Stift-Knopf */
+.ink-cur { position: absolute; right: 7px; bottom: 7px; width: 9px; height: 9px; border-radius: 50%; background: var(--c, currentColor); box-shadow: 0 0 0 1px var(--border-strong); }
+.ink-bar [aria-pressed="true"] .ink-cur { box-shadow: 0 0 0 1.5px var(--on-accent); } /* auch schwarze Tinte bleibt auf dem dunklen Knopf sichtbar */
+/* Hinweis „hier gibt es Optionen“ am aktiven Stift/Radierer */
+.ink-bar [aria-expanded]::after { content: ""; position: absolute; left: 50%; bottom: 4px; width: 5px; height: 5px; margin-left: -3px;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); opacity: .7; transition: transform .15s; }
+.ink-bar [aria-expanded="true"]::after { transform: translateY(2px) rotate(225deg); }
+@media (prefers-reduced-motion: reduce) { .ink-bar [aria-expanded]::after { transition: none; } }
+.view-blatt.has-sheet .pages { padding-top: 16px; }
+/* Zeichenfläche je Seite (Ausfüllen und Schreiben): nimmt nur bei Stift oder Radierer Eingaben an */
+.page-wrap { position: relative; flex-shrink: 0; line-height: 0; }
+.page-wrap canvas.page { display: block; }
+canvas.ink-layer { position: absolute; inset: 0; z-index: 4; display: block; width: 100%; height: 100%; pointer-events: none; border-radius: 0; box-shadow: none; background: none; animation: none; }
+.inking .ink-layer { pointer-events: auto; cursor: crosshair; touch-action: none; }
+/* Nur iPad/iPhone-Safari: Finger scrollt, der Pencil schreibt trotzdem, weil pen.js seine Touch-Events abfängt (touchType „stylus“).
+   Andere Browser wenden touch-action auch auf Stifte an und würden den Strich abbrechen, darum dort kein Scrollen beim Schreiben. */
+@supports (-webkit-touch-callout: none) {
+  .inking:not(.finger) .ink-layer { touch-action: pan-x pan-y pinch-zoom; }
+}
+.erasing .ink-layer { cursor: none; } /* der Kreis zeigt die Radierfläche */
+/* Radier-Vorschau: Kreis in Radierer-Größe, auf hellem und dunklem Papier sichtbar (dunkler Rand, heller Saum) */
+.ink-ring { position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none; border-radius: 50%;
+  border: 1.5px solid rgba(0, 0, 0, .55); box-shadow: 0 0 0 1px rgba(255, 255, 255, .8); background: rgba(127, 127, 127, .12); }
+.ink-ring[hidden] { display: none; }
+.sheet-pages.inking .field-box { opacity: .35; }

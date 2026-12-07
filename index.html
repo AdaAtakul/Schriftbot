@@ -110,6 +110,9 @@
       <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
       <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
       <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
+      <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></symbol>
+      <symbol id="i-pointer" viewBox="0 0 24 24"><path d="M5 3l14 7.5-6 1.5-2.5 6z"/><path d="M13 12l5 5"/></symbol>
+      <symbol id="i-eraser" viewBox="0 0 24 24"><path d="M20 20H8.5l-5-5a2 2 0 0 1 0-2.8L12.7 3a2 2 0 0 1 2.8 0l5 5a2 2 0 0 1 0 2.8L11.3 20"/><path d="M7.5 8.5l8 8"/></symbol>
       <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
       <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
       <symbol id="i-skip" viewBox="0 0 24 24"><path d="M5 4l10 8-10 8V4z"/><path d="M19 5v14"/></symbol>
@@ -423,6 +426,8 @@
         <aside class="ad-slot" aria-label="Anzeige" hidden></aside>
       </div>
       <div class="stage">
+        <!-- Stift und Radierer auf den Seiten (baut js/inkui.js) -->
+        <div id="write-ink" class="ink-bar-wrap"></div>
         <div id="pages" class="pages" role="region" aria-label="Vorschau der Seiten" tabindex="0"></div>
         <div id="write-empty" class="write-empty" hidden>
           <div class="write-empty-card">
@@ -523,7 +528,6 @@
           <input type="file" id="ki-file" accept="application/pdf,.pdf,image/*" multiple class="visually-hidden" aria-label="Material auswählen" tabindex="-1">
         </details>
         <div class="row needs-sheet">
-          <button id="sheet-draw" aria-pressed="false"><svg class="icon"><use href="#i-plus"/></svg>Textfeld</button>
           <button id="sheet-reroll"><svg class="icon"><use href="#i-shuffle"/></svg>Neu würfeln</button>
         </div>
         <button id="sheet-open" class="wide sheet-open-alt"><svg class="icon"><use href="#i-upload"/></svg>Anderes PDF oder Foto öffnen</button>
@@ -547,6 +551,8 @@
           </ol>
           <button id="sheet-open-empty" class="primary"><svg class="icon"><use href="#i-upload"/></svg>PDF oder Foto öffnen</button>
         </div>
+        <!-- Werkzeuge auf dem Blatt: Auswählen, Textfeld, Stift, Radierer, Rückgängig (baut js/inkui.js) -->
+        <div id="sheet-ink" class="ink-bar-wrap needs-sheet"></div>
         <div id="sheet-pages" class="pages sheet-pages" hidden></div>
         <div id="sheet-scan" class="sheet-scan" hidden>
           <div class="sheet-scan-line" aria-hidden="true"></div>

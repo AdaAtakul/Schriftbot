@@ -8,6 +8,7 @@ import { buildPdf, buildPng, shareFiles } from './export.js';
 import { buildGoodnotes } from './goodnotes.js';
 import { loadKey, saveKey } from './storage.js';
 import { ask, info as showInfo, toast } from './dialog.js';
+import { initInk } from './inkui.js';
 
 const MIN_W = 12, MIN_H = 6; // kleinstes Feld in mm
 // Seiten werden nur in voller Größe gehalten, solange sie sichtbar sind (KEEP Seiten im Zwischenspeicher);
@@ -19,11 +20,12 @@ const linesShown = () => { try { return localStorage.getItem('blatt-linien') !==
 const newSeed = () => Math.floor(Math.random() * 2 ** 31);
 const uid = () => Math.random().toString(36).slice(2, 10);
 
-export function initBlatt(profile) {
+// look.setLook(key, wert): Stift, Tinte und Dicke über dieselben Einstellungen wie die Leiste setzen (gemeinsam mit der Schrift)
+export function initBlatt(profile, look) {
   const $ = id => document.getElementById(id);
   const stage = $('sheet-pages'), statusEl = $('sheet-status'), info = $('sheet-info');
   const editor = $('field-editor'), textEl = $('field-text'), autoEl = $('field-auto');
-  const sizeEl = $('field-size'), sizeOut = $('field-size-out'), drawBtn = $('sheet-draw');
+  const sizeEl = $('field-size'), sizeOut = $('field-size-out');
   const fileInput = $('sheet-file'), shareAgain = $('sheet-share-again');
   const clearBtn = $('sheet-clear'), restoreBtn = $('sheet-restore');
 
@@ -54,6 +56,7 @@ export function initBlatt(profile) {
     for (const [k, c] of [...cleanCache]) if (i === null || k === i) { cleanCache.delete(k); freeCanvas(c); }
   };
   let selected = null, drawMode = false, pending = null;
+  let ink; // Werkzeugleiste und eigene Striche (js/inkui.js), angelegt weiter unten
   let previous = null; // gelöschte Antworten, bis man wieder etwas ändert (wie „Leeren“ im Schreiben-Tab)
   const forgetPrevious = () => { previous = null; restoreBtn.hidden = true; };
   const cache = new Map(); // Layout je Feld (ohne Position) → beim Verschieben nicht neu setzen
@@ -70,11 +73,12 @@ export function initBlatt(profile) {
   async function restore() {
     const my = loadGen;
     try {
-      const [s, f] = await Promise.all([loadKey('blatt'), loadKey('blatt-felder')]);
+      const [s, f, st] = await Promise.all([loadKey('blatt'), loadKey('blatt-felder'), loadKey('blatt-striche')]);
       if (!s?.pages?.length || my !== loadGen) return;
       if (s.pages.some(pg => !pg.blob)) throw new Error('Seiten fehlen im Speicher. Bitte das Blatt neu öffnen.');
       sheet = s;
       fields = f || [];
+      ink.load(st, s.pages.length);
       dropClean();
       build(); // die Seiten selbst werden erst gezeichnet, wenn sie sichtbar sind
     } catch (err) {
@@ -145,6 +149,7 @@ export function initBlatt(profile) {
       if (!loaded) { statusEl.textContent = signal.aborted ? 'Abgebrochen.' : 'Die Datei enthält keine Seiten.'; return; }
       await saveKey('blatt', sheet);
       saveFields();
+      ink.save(); // erst jetzt: bricht das Öffnen ab, bleiben altes Blatt und seine Striche zusammen
       const note = signal.aborted ? ` Abgebrochen: ${loaded} von ${count} Seiten geladen.`
         : total > loaded ? ` (nur die ersten ${loaded} von ${total} Seiten)` : '';
       const empty = fields.filter(f => !f.text).length, free = freeLineCount();
@@ -155,7 +160,7 @@ export function initBlatt(profile) {
     } catch (err) {
       progress(null);
       statusEl.textContent = 'Datei konnte nicht gelesen werden: ' + err.message + (loaded ? ` Die ersten ${loaded} Seiten sind da.` : '');
-      if (loaded) { saveKey('blatt', sheet).catch(() => {}); saveFields(); }
+      if (loaded) { saveKey('blatt', sheet).catch(() => {}); saveFields(); ink.save(); }
       if (!sheet) restore(); // das gespeicherte Blatt wieder zeigen, falls sein Laden abgebrochen wurde
     } finally {
       cancelImport = () => {};
@@ -207,6 +212,7 @@ export function initBlatt(profile) {
     overlay.className = 'sheet-overlay';
     overlay.dataset.page = i;
     wrap.append(canvas, overlay);
+    ink.attach(i, wrap); // Zeichenfläche für Stift und Radierer
     stage.append(wrap);
     views[i] = { wrap, canvas, overlay };
     io.observe(wrap);
@@ -235,6 +241,7 @@ export function initBlatt(profile) {
     selected = null;
     inline = null;
     forgetPrevious(); // die gelöschten Antworten gehörten zum alten Blatt
+    ink.reset([]); // eigene Striche gehören zum alten Blatt (gespeichert wird zusammen mit dem neuen Blatt)
     clearViews();
   }
   function build() {
@@ -265,7 +272,7 @@ export function initBlatt(profile) {
   async function drawPageView(i) {
     const v = views[i], pg = sheet?.pages[i];
     if (!v || !pg) return;
-    if (!visible.has(i)) { drawOverlay(i); return; } // Felder und Linien auch auf nicht gezeichneten Seiten richtig zeigen
+    if (!visible.has(i)) { ink.done(i); drawOverlay(i); return; } // Felder und Linien auch auf nicht gezeichneten Seiten richtig zeigen
     const cssW = v.wrap.clientWidth;
     if (!cssW) return; // Tab nicht sichtbar
     let src;
@@ -284,6 +291,8 @@ export function initBlatt(profile) {
       drawPage(ctx, { items: layoutOf(f).items }, color, pen, o.pen);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ink.draw(ctx, k, i); // eigene Striche über der Schrift
+    ink.done(i);
     drawOverlay(i);
     updateStatus();
   }
@@ -309,7 +318,7 @@ export function initBlatt(profile) {
       return box;
     }));
     // Freie Schreiblinien: antippen legt dort ein Feld an und öffnet das Tippen direkt auf der Linie
-    if (linesShown() && !drawMode) {
+    if (linesShown() && ink.tool() === 'auswahl') {
       freeLines(i).forEach(({ l, n }) => {
         const hint = document.createElement('div');
         hint.className = 'line-hint';
@@ -526,18 +535,32 @@ export function initBlatt(profile) {
     saveFields();
     renderAll();
   });
-  drawBtn.addEventListener('click', () => setDraw(!drawMode));
-  function setDraw(on) {
-    drawMode = on;
-    drawBtn.setAttribute('aria-pressed', on);
-    statusEl.textContent = on ? 'Auf dem Blatt ein Rechteck aufziehen, wo die Antwort hin soll.' : statusEl.textContent;
-    views.forEach((_, i) => drawOverlay(i));
-  }
+  const setDraw = on => ink.setTool(on ? 'textfeld' : 'auswahl');
+
+  // ---------- Werkzeugleiste und eigene Striche (js/inkui.js) ----------
+  ink = initInk({
+    host: $('sheet-ink'),
+    stage,
+    tools: ['auswahl', 'textfeld', 'stift', 'radierer'],
+    storageKey: 'blatt-striche',
+    active: () => !$('view-blatt').hidden && !!sheet,
+    pageSize: i => [sheet.pages[i].w, sheet.pages[i].h],
+    redraw: i => (i === undefined ? renderAll() : renderPage(i)),
+    pageCanvas: i => views[i]?.canvas,
+    setLook: look.setLook,
+    onTool: t => {
+      drawMode = t === 'textfeld';
+      if (drawMode) statusEl.textContent = 'Auf dem Blatt ein Rechteck aufziehen, wo die Antwort hin soll.';
+      if (ink.inking() && selected) select(null); // keine Feldauswahl und keine Feldleiste beim Schreiben
+      else views.forEach((_, i) => drawOverlay(i));
+    },
+  });
 
   // ---------- Ziehen: verschieben, Größe ändern, neu aufziehen ----------
   let drag = null, tap = null;
   stage.addEventListener('pointerdown', e => {
     tap = null;
+    if (ink.inking()) return; // beim Schreiben keine Felder auswählen oder verschieben
     const overlay = e.target.closest('.sheet-overlay');
     if (!overlay || !sheet) return;
     const i = +overlay.dataset.page, pg = sheet.pages[i];
@@ -640,7 +663,10 @@ export function initBlatt(profile) {
     try {
       const pages = sheet.pages.map((pg, i) => ({
         size: [pg.w, pg.h],
-        items: fields.filter(f => f.page === i).flatMap(f => layoutOf(f).items.map(it => ({ ...it, x: it.x + f.x, y: it.y + f.y }))),
+        items: [
+          ...fields.filter(f => f.page === i).flatMap(f => layoutOf(f).items.map(it => ({ ...it, x: it.x + f.x, y: it.y + f.y }))),
+          ...ink.items(i), // eigene Striche, mit eigener Farbe, Stiftart und Breite
+        ],
       }));
       const name = (sheet.name || 'arbeitsblatt').replace(/[^\p{L}\p{N}_-]+/gu, '-');
       let files;

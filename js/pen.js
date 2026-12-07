@@ -9,7 +9,8 @@ export const nonPenAllowed = () => getSettings().allowNonPen ?? !penSeen();
 
 const round = (n, d) => Math.round(n * d) / d;
 
-export function attachPen(canvas, { unit, top = 0, onLive, onStroke, onReject }) {
+// fingerScroll: Finger, die nicht schreiben dürfen, scrollen weiter (Blatt); sonst wird jede Berührung abgefangen (Aufnahme).
+export function attachPen(canvas, { unit, top = 0, onLive, onStroke, onReject, fingerScroll = false }) {
   let rect, t0, pointerId = null, live = null, frame = 0;
 
   const toPoint = e => {
@@ -66,5 +67,8 @@ export function attachPen(canvas, { unit, top = 0, onLive, onStroke, onReject })
 
   // Safari startet beim Pencil sonst trotz user-select Textauswahl, Lupe oder Scribble.
   // Nur Touch-Events abfangen: Pointer-Events kommen weiter an.
-  for (const type of ['touchstart', 'touchmove']) canvas.addEventListener(type, e => e.preventDefault(), { passive: false });
+  const stylus = e => [...e.touches].some(t => t.touchType === 'stylus'); // touchType gibt es nur in Safari
+  for (const type of ['touchstart', 'touchmove']) {
+    canvas.addEventListener(type, e => { if (!fingerScroll || nonPenAllowed() || stylus(e)) e.preventDefault(); }, { passive: false });
+  }
 }

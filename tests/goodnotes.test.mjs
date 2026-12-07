@@ -150,3 +150,14 @@ assert.equal(new Set(layers).size, 2);
 assert.deepEqual(new Set(used), new Set(layers), 'jede Seite hat ihre Ebene');
 for (const [name] of records(sf.get('index.attachments.pb')).map(r => [str(r, 2)])) assert.ok(sf.has(name));
 console.log('OK – GoodNotes mit Papier je Seite');
+
+// Eigene Striche auf dem Blatt behalten ihre Farbe; die Schrift bleibt in der Tintenfarbe
+const ownItem = { x: 0, y: 0, s: 1, strokes: [[[10, 10, 0.5], [30, 12, 0.5]]], color: '#ff0000', pen: 'filz', size: 0.4 };
+const glyph = result.pages[0].items.find(it => !it.missing);
+const of = unzip(buildGoodnotes({ pages: [{ size: [210, 297], items: [{ ...glyph, strokes: [glyph.strokes[0]] }, ownItem] }] }, o, '#1f4fbf', [paper], 'Eigen'));
+const onid = uuidPlus(str(parse(get(records(of.get('index.events.pb')).find(e => kind(e) === 54), 54)), 2));
+const colors = records(of.get(`notes/${onid}`)).filter((_, k) => k % 2).map(r => parse(get(parse(get(r, 7)), 4)).map(([n, , v]) => [n, Buffer.from(v).readFloatLE(0)]));
+assert.equal(colors.length, 2);
+assert.ok(colors[0].some(([n]) => n === 3), 'Schrift in Blau (#1f4fbf)');
+assert.deepEqual(colors[1], [[1, 1], [4, 1]], 'eigener Strich in Rot');
+console.log('OK – GoodNotes mit eigenen Strichen');

@@ -6,9 +6,10 @@ import { paperShapes } from './paper.js';
 const PNG_DPI = 300;
 
 // Umrisse eines Glyph-Items in Seitenkoordinaten (mm): Drehung und Skalierung schon angewendet.
+// Eigene Striche auf dem Blatt bringen Breite und Stift selbst mit (it.size, it.pen).
 export function itemPolygons(it, size = PEN_SIZE, pen) {
   const c = Math.cos(it.rot || 0), s = Math.sin(it.rot || 0);
-  return it.strokes.map(st => outline(st, size * (it.ink || 1), pen).map(([px, py]) => [
+  return it.strokes.map(st => outline(st, (it.size ?? size) * (it.ink || 1), it.pen || pen).map(([px, py]) => [
     it.x + (px * c - py * s) * it.s,
     it.y + (px * s + py * c) * it.s,
   ]));
@@ -69,7 +70,7 @@ export function buildPdf(result, o, color, withPaper) {
         doc.text(it.missing === ' ' ? '_' : it.missing, it.x + it.w / 2, it.y, { align: 'center' });
         continue;
       }
-      doc.setFillColor(color);
+      doc.setFillColor(it.color || color);
       for (const poly of itemPolygons(it, o.penSize, o.pen).map(pts => simplify(pts))) {
         if (poly.length < 3) continue;
         doc.moveTo(poly[0][0], poly[0][1]);

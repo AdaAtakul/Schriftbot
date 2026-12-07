@@ -37,8 +37,9 @@ export function drawPage(ctx, page, color, size = PEN_SIZE, pen) {
       ctx.textAlign = 'center';
       ctx.fillText(it.missing === ' ' ? '␣' : it.missing, w / 2, 0);
     } else {
-      ctx.fillStyle = color;
-      fillStrokesCached(ctx, it.strokes, size * (it.ink || 1), pen); // ink: Druck des Wortes (Schreibfehler-Regler)
+      // Eigene Striche auf dem Blatt bringen Farbe, Stift und Breite selbst mit (js/striche.js)
+      ctx.fillStyle = it.color || color;
+      fillStrokesCached(ctx, it.strokes, (it.size ?? size) * (it.ink || 1), it.pen || pen); // ink: Druck des Wortes (Schreibfehler-Regler)
     }
     ctx.restore();
   }

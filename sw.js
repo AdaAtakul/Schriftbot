@@ -1,5 +1,5 @@
 // Bei jeder Änderung an den Dateien VERSION hochzählen, sonst sieht das iPad die alte Version.
-const VERSION = 'v87';
+const VERSION = 'v91';
 const CACHE = 'handschrift-' + VERSION;
 const FILES = [
   './',
@@ -36,6 +36,8 @@ const FILES = [
   'js/ghost.js',
   'js/ink.js',
   'js/pen.js',
+  'js/striche.js',
+  'js/inkui.js',
   'js/textaufnahme.js',
   'js/textplan.js',
   'js/layout.js',

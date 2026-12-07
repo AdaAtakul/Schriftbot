@@ -122,7 +122,7 @@ schreiben = initSchreiben(profile, aufnahme.refresh); // rendert neu, sobald der
 initProfil(own);
 // Früher gab es eine KI mit API-Schlüssel: einen gespeicherten Schlüssel vom Gerät löschen.
 try { localStorage.removeItem('ki'); } catch {}
-const blatt = initBlatt(profile);
+const blatt = initBlatt(profile, { setLook: (key, value) => schreiben.setLook(key, value) });
 initKiBlatt({ ai: blatt.ai, insertIntoField: t => blatt.insertIntoField(t) });
 const foto = initSchnappschuss(profile, schreiben);
 // Schrift zum Schreiben wechseln (sofort, ohne Neuladen); das Aussehen bleibt
