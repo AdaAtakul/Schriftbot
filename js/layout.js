@@ -138,9 +138,14 @@ const UPPER_LIFT = -0.6;
 // Brüche gestapelt: 3/4, (a+b)/2 – Zähler über einem Strich, Nenner darunter, beide kleiner.
 // Nicht bei Datumsangaben (12/05/2026) oder langen Zahlen; Klammern um Zähler oder Nenner fallen weg.
 const FRAC = /(?<![\d/])(\([^()\s]+\)|\d{1,3})\/(\([^()\s]+\)|\d{1,3})(?![\d/])/;
-const FRAC_K = 0.7;     // Größe von Zähler und Nenner
+const FRAC_K = 0.62;    // Größe von Zähler und Nenner: klein genug, dass der Bruch nicht in die Nachbarzeilen ragt
 const FRAC_BAR = -0.5;  // Bruchstrich in x-Höhen über der Grundlinie
-const FRAC_UP = 0.35, FRAC_DOWN = 1.55; // Grundlinie des Zählers über, des Nenners unter dem Strich (x-Höhen) // Marken über Großbuchstaben höher setzen
+const FRAC_SUP_DROP = 0.55; // Hochzahlen in Zähler und Nenner so viel tiefer (x-Höhen, vor der Verkleinerung)
+const FRAC_UP = 0.3, FRAC_DOWN = 1.4; // Grundlinie des Zählers über, des Nenners unter dem Strich (x-Höhen) // Marken über Großbuchstaben höher setzen
+
+// Wurzeln: √(a²+b²), √144, √x – ein Haken mit Dach über dem ganzen Inhalt, in einem Zug wie von Hand; Klammern fallen weg.
+const ROOT = /√(\([^()\s]+\)|\d+|\p{L})/u;
+const ROOT_HOOK = 1.05, ROOT_TOP = -2.05; // Breite des Hakens und Höhe des Dachs in x-Höhen
 
 const MISSING_W = 1; // Breite einer Fehlmarkierung in x-Höhen
 const SPACE_W = 1;   // Wortabstand, falls kein Leerzeichen aufgenommen wurde
@@ -359,19 +364,30 @@ export function layout(text, profile, options = {}, seed = 1, { marks = null } =
   // Bruch als ein Zeichen: w ist die Breite des längeren Teils plus etwas Überstand des Strichs
   function fraction(top, bottom, r) {
     const strip = t => t.replace(/^\((.*)\)$/, '$1');
-    const tg = word(strip(top), r, true), bg = word(strip(bottom), r, true);
+    // Hochzahlen im Bruch weniger anheben: sonst stößt x² im Nenner an den Bruchstrich und im Zähler an die Zeile darüber
+    const lower = gs => gs.map(g => (g.sup ? { ...g, dy: g.dy + FRAC_SUP_DROP * unit } : g));
+    const tg = lower(word(strip(top), r, true)), bg = lower(word(strip(bottom), r, true));
     const topW = widthOf(tg) * FRAC_K, botW = widthOf(bg) * FRAC_K;
     return { frac: { tg, bg, topW, botW }, w: Math.max(topW, botW) + 0.5 * unit, gap: o.spacing * unit };
+  }
+
+  function root(t, r) {
+    const ig = word(t.replace(/^\((.*)\)$/, '$1'), r, true);
+    // Zufall je Wurzel: Haken mal steiler, Dach mal etwas schräg
+    const j = [jitter(0.12, r), jitter(0.15, r), jitter(0.1, r)];
+    return { root: { ig, j }, w: ROOT_HOOK * unit + widthOf(ig) + 0.25 * unit, gap: o.spacing * unit };
   }
 
   function superscript(t, r) {
     const k = SUP_K;
     return word(t.replace(/^\((.*)\)$/, '$1'), r, true).map(g => g.missing || g.frac ? g
-      : { ...g, u: g.u * k, dx: g.dx * k, w: g.w * k, gap: g.gap * k, dy: g.dy * k - SUP_LIFT * unit });
+      : { ...g, u: g.u * k, dx: g.dx * k, w: g.w * k, gap: g.gap * k, dy: g.dy * k - SUP_LIFT * unit, sup: true });
   }
 
   function word(text, r, plain = false) {
     text = text.replace(/[²³]/g, c => has(c) ? c : c === '²' ? '^2' : '^3');
+    const rm = ROOT.exec(text);
+    if (rm) return [...word(text.slice(0, rm.index), r, plain), root(rm[1], r), ...word(text.slice(rm.index + rm[0].length), r, plain)];
     const fm = FRAC.exec(text);
     if (fm) return [...word(text.slice(0, fm.index), r, plain), fraction(fm[1], fm[2], r), ...word(text.slice(fm.index + fm[0].length), r, plain)];
     const sm = SUP.exec(text);
@@ -476,6 +492,31 @@ export function layout(text, profile, options = {}, seed = 1, { marks = null } =
     page.items.push({ strokes: [stroke], x: x0, y: bar, s: unit, rot, ...ink });
   }
 
+  // Wurzel: Inhalt in voller Größe nach dem Haken, darüber ein Zug: kurzer Anstrich, runter zur Grundlinie, steil hoch, Dach nach rechts
+  function placeRoot(g, x0, y, tilt, flow) {
+    const { ig, j } = g.root, rot = tilt + lineAngle;
+    const ink = wobble ? { ink: inkAt(x0, flow) } : {};
+    let xx = x0 + ROOT_HOOK * unit;
+    ig.forEach((h, i) => {
+      if (i) xx += h.gap;
+      if (h.missing) page.items.push({ missing: h.missing, x: xx, y, w: h.w, s: unit, rot });
+      else page.items.push({ strokes: h.strokes, x: xx + h.dx, y: y + h.dy, s: h.u * h.sc, rot: h.rot + rot, ...ink });
+      xx += h.w;
+    });
+    const len = g.w / unit, top = ROOT_TOP + j[1], p = typicalPressure(profile.glyphs);
+    const corners = [[0.05, -0.45], [0.3, -0.62], [0.62 + j[0], 0.08], [ROOT_HOOK - 0.05, top], [len - 0.05, top + j[2] - 0.08]];
+    const stroke = [];
+    corners.slice(1).forEach(([bx, by], c) => {
+      const [ax, ay] = corners[c], n = c === 3 ? 10 : 3;
+      for (let i = c ? 1 : 0; i <= n; i++) {
+        const t = i / n, last = c === 3;
+        stroke.push([ax + (bx - ax) * t, ay + (by - ay) * t + (last ? 0.04 * Math.sin(t * 3) : 0),
+          p * (c === 0 ? 0.6 : last ? 0.95 - 0.35 * t * t : 1), stroke.length * 10]);
+      }
+    });
+    page.items.push({ strokes: [stroke], x: x0, y, s: unit, rot, ...ink });
+  }
+
   // Wort setzen; gibt die x-Position des Wortanfangs zurück.
   function place(glyphs, sp, flow, rc) {
     if (x > lineStart && x + sp + widthOf(glyphs) > lineRight) newLine();
@@ -490,6 +531,7 @@ export function layout(text, profile, options = {}, seed = 1, { marks = null } =
       if (x > lineStart && x + g.w > right) { newLine(); if (g.num) x = snapCell(x); from = x; } // Wort länger als eine Zeile
       const y = yAt(x) + wordDy + (x - from) * Math.tan(tilt);
       if (g.frac) placeFraction(g, x, y, tilt, flow);
+      else if (g.root) placeRoot(g, x, y, tilt, flow);
       else if (g.missing) page.items.push({ missing: g.missing, x, y, w: g.w, s: g.num ? numUnit : unit, rot: lineAngle });
       else {
         const ox = g.num ? (cell - g.ink) / 2 : 0; // Ziffer mittig im Kästchen
@@ -533,7 +575,7 @@ export function layout(text, profile, options = {}, seed = 1, { marks = null } =
     if (!fix || !(rc() < FIX.forget * fix) || sinceForget < FIX.gap) return false;
     const chars = [...w];
     if (wi === 0 || wi >= words.length - 1 || !words[wi + 1] || x <= lineStart) return false; // braucht Nachbarn links und rechts
-    if (chars.length < 2 || chars.length > 10 || !chars.every(c => resolve(c)) || FRAC.test(w)) return false;
+    if (chars.length < 2 || chars.length > 10 || !chars.every(c => resolve(c)) || FRAC.test(w) || ROOT.test(w)) return false;
     sinceForget = 0;
     const cx = x + sp / 2, base = yAt(cx);
     page.items.push({ strokes: caretStrokes(rc, typicalPressure(profile.glyphs)), x: cx, y: base, s: unit, rot: lineAngle, caret: true });

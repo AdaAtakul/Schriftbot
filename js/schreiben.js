@@ -115,8 +115,8 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
     // (z. B. wenn die gespeicherten Striche erst währenddessen geladen sind): darum zuerst beenden
     redraw: (i, rect) => { stopAnim(); if (i === undefined) render(); else paintSoon(i, rect); },
     pageCanvas: i => pagesEl.children[i]?.firstChild,
-    // Die Schrift ist radierbar (nicht das Beispiel bei leerem Feld): Radierstellen bleiben am Ort, auch wenn sich der Text ändert
-    text: i => (input.value.trim() && shownPages?.[i] ? { items: shownPages[i].items, size: options().penSize } : null),
+    // Die Schrift ist radierbar, auch das Beispiel bei leerem Feld: Radierstellen bleiben am Ort, auch wenn sich der Text ändert
+    text: i => (shownPages?.[i] ? { items: shownPages[i].items, size: options().penSize } : null),
   });
   let shownPages = null; // zuletzt gesetzte Seiten der Vorschau
   // Beim Schreiben und Radieren nur die eine Seite neu malen, mit dem schon gesetzten Text (kein neues Layout):
@@ -138,7 +138,7 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
     const canvas = pagesEl.children[i]?.firstChild, laid = shownPages?.[i];
     if (!canvas?.width || !laid) return render();
     const s = current(), o = options(s), k = canvas.width / o.pageW, ctx = canvas.getContext('2d');
-    let items = input.value.trim() ? ink.eraseText(i, laid.items, o.penSize) : laid.items;
+    let items = ink.eraseText(i, laid.items, o.penSize);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (rect) {
@@ -451,13 +451,18 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
 
   // Leeres Feld: ein kurzes Beispiel auf dem Blatt, damit man sieht, was passiert (Export bleibt leer)
   const shownText = () => input.value.trim() ? input.value : BEISPIEL;
+  let wasExample = null; // zeigte die Vorschau zuletzt das Beispiel?
 
   function render({ quick = false } = {}) {
     if (!quick) clearTimeout(fullTimer);
     if (!pagesEl.clientWidth) return; // Tab nicht sichtbar
     if (karoPruefen()) return; // Papier gewechselt, das zeichnet neu
     const s = current(), o = options(s);
-    const result = layout(shownText(), profile, o, seed, { marks: input.value.trim() ? null : [0] });
+    const example = !input.value.trim();
+    // Radierstellen im Beispiel gehören nur zum Beispiel: beim Wechsel zu eigenem Text (oder zurück) fallen sie weg
+    if (wasExample !== null && example !== wasExample && ink.strokes().some(st => st.erase)) ink.set(ink.strokes().filter(st => !st.erase), true, false);
+    wasExample = example;
+    const result = layout(shownText(), profile, o, seed, { marks: example ? [0] : null });
     const color = inkColor(s);
     // Beim Ziehen eines Reglers in einfacher Auflösung zeichnen (4× weniger Pixel am iPad), danach scharf
     const dpr = quick ? 1 : (window.devicePixelRatio || 1);
@@ -471,7 +476,7 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
     while (pagesEl.children.length > result.pages.length) pagesEl.lastChild.remove();
     shownPages = result.pages;
     result.pages.forEach((laid, i) => {
-      const page = input.value.trim() ? { ...laid, items: ink.eraseText(i, laid.items, o.penSize) } : laid; // Radierstellen
+      const page = { ...laid, items: ink.eraseText(i, laid.items, o.penSize) }; // Radierstellen
       // Je Seite: Canvas mit Papier und Schrift, darüber die Zeichenfläche für eigene Striche
       let wrap = pagesEl.children[i];
       if (!wrap) {

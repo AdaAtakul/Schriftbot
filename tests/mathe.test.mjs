@@ -54,13 +54,16 @@ for (const t of ['', 'Liebe Oma,\nam 12/05/2026 komme ich.', 'Siehe Seite 3-4', 
   'Sehr geehrte Frau Becker,\n\nleider konnte Mia nicht kommen.\nDanke.\nPS: 2 + 2 = 4']) assert.ok(!istMathe(t), JSON.stringify(t));
 console.log('OK – Mathe');
 
-// Wurzel ohne eigenes √ in der Schrift: ein v mit Strich darüber, kein rotes Kästchen
+// Wurzel: gezeichneter Haken, dessen Dach über den ganzen Inhalt reicht; Klammern fallen weg, kein rotes Kästchen
 {
   const pw = emptyProfile();
-  for (const c of 'v-0123456789') variantsOf(pw, c).forEach(v => v.push([[0.2, 0, 0.5, 0], [0.9, -1, 0.5, 10]]));
+  for (const c of '()0123456789') variantsOf(pw, c).forEach(v => v.push([[0.2, 0, 0.5, 0], [0.9, -1, 0.5, 10]]));
   const miss = layout('√9', pw, { ...DEFAULTS, chaos: 0 }).pages[0].items.filter(it => it.missing);
   assert.equal(miss.length, 0, 'Wurzel fehlt nicht');
-  const withMark = layout('√9', pw, { ...DEFAULTS, chaos: 0 }).pages[0].items;
-  assert.ok(withMark.some(it => it.over || (it.strokes && it.strokes.length)), 'Zeichen gesetzt');
+  const items = layout('√(144)', pw, { ...DEFAULTS, chaos: 0 }).pages[0].items;
+  assert.equal(items.length, 4, 'drei Ziffern plus Wurzelzug, keine Klammern');
+  const roof = items.at(-1), lastDigit = items[2];
+  const roofEnd = roof.x + Math.max(...roof.strokes[0].map(p => p[0])) * roof.s;
+  assert.ok(roofEnd > lastDigit.x, 'Dach reicht über die letzte Ziffer');
 }
 console.log('OK – Wurzel');
