@@ -22,7 +22,7 @@ Echte Stiftstriche mit mehreren Varianten je Buchstabe, verbundenen Buchstabenpa
 
 - Vier Arbeitsbereiche (Reiter): Schreiben, Eigene Schrift, PDF ausfüllen, Foto-Handschrift.
 - Eigene Schrift: Aufnahme mit Apple Pencil, Finger oder Maus; Schnellstart (jeder Kleinbuchstabe einmal), Komplett-Aufnahme, Aufnahme als ganzer Text, Scan aus einem GoodNotes-PDF.
-- PDF ausfüllen: Schreiblinien antippen, Felder setzen, blau getippten Text ersetzen; KI-Hilfe (Beta) ohne Schlüssel über den eigenen Cloudflare-Worker (Mistral Small 3.1 auf Workers AI, etwa 10 Blätter am Tag je Nutzer).
+- PDF ausfüllen: Schreiblinien antippen, Felder setzen, blau getippten Text ersetzen; KI-Hilfe (Beta) ohne Schlüssel über den eigenen Cloudflare-Worker (Google Gemini Flash mit eigenem Schlüssel im Worker, 20 Anfragen am Tag je Nutzer, Abfrage „ab 18“ wegen Googles Bedingungen).
 - Export: PDF (A4, Vektor), PNG 300 dpi, GoodNotes-Datei.
 - Installierbar als Web-App (Service Worker), funktioniert offline.
 

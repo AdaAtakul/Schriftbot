@@ -804,7 +804,7 @@ export function initBlatt(profile) {
     const pg = sheet.pages[f.page], n = v => Math.round(v * 1000);
     return { page: f.page + 1, box_2d: [n(f.y / pg.h), n(f.x / pg.w), n((f.y + f.h) / pg.h), n((f.x + f.w) / pg.w)], text: f.text || '' };
   }
-  const ai = { hasSheet: () => !!sheet, sheetName: () => sheet?.name || '', pageImages, answerLines, addAiFields, selectedBox, setBusy, scan, onCancel: fn => { cancel = fn; }, status: t => { statusEl.textContent = t; } };
+  const ai = { hasSheet: () => !!sheet, sheet: () => sheet, sheetName: () => sheet?.name || '', pageImages, answerLines, addAiFields, selectedBox, setBusy, scan, onCancel: fn => { cancel = fn; }, status: t => { statusEl.textContent = t; } };
   // Vorführung auf dem leeren Blatt: die Antworten in der gewählten Handschrift (Animation per CSS)
   function drawDemo() {
     if (sheet) return;

@@ -669,6 +669,15 @@ details.settings[open] { padding-bottom: 16px; }
 .sheet-msg { margin: 0; white-space: pre-line; line-height: 1.5; }
 button.danger-solid { background: var(--danger-fill); color: var(--on-accent); }
 .sheet input[type="text"] { width: 100%; }
+.sheet.ctx { text-align: center; }
+.ctx-title { font-size: 1.4rem; }
+.ctx-drop {
+  display: grid; justify-items: center; gap: 4px; padding: 22px 16px; border-radius: 14px;
+  border: 1.5px dashed var(--border-strong); background: transparent; font-size: 1rem;
+}
+.ctx-drop .icon { width: 26px; height: 26px; }
+.ctx-drop span { color: var(--muted); font-size: 0.85rem; font-weight: 400; }
+.ctx-list { overflow-wrap: anywhere; }
 
 /* ---------- Kleine Symbol-Knöpfe ---------- */
 .icon-btn { padding: 0; min-width: 44px; min-height: 44px; border-radius: 12px; }
@@ -1256,6 +1265,15 @@ select:not([multiple]) { background-image: var(--chev) !important; background-re
 #field-ki { color: var(--accent); }
 .sheet textarea { width: 100%; min-height: 160px; margin: 8px 0; }
 .sheet input[type="text"] { width: 100%; }
+.sheet.ctx { text-align: center; }
+.ctx-title { font-size: 1.4rem; }
+.ctx-drop {
+  display: grid; justify-items: center; gap: 4px; padding: 22px 16px; border-radius: 14px;
+  border: 1.5px dashed var(--border-strong); background: transparent; font-size: 1rem;
+}
+.ctx-drop .icon { width: 26px; height: 26px; }
+.ctx-drop span { color: var(--muted); font-size: 0.85rem; font-weight: 400; }
+.ctx-list { overflow-wrap: anywhere; }
 
 /* KI arbeitet: Scanner über dem Blatt */
 .view-blatt .stage { position: relative; }

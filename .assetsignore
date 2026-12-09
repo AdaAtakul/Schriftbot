@@ -15,3 +15,7 @@ UEBERGABE.md
 .impeccable/
 PRODUCT.md
 DESIGN.md
+.dev.vars*
+.env*
+.wrangler
+.claude

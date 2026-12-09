@@ -1,4 +1,4 @@
-// KI-Hilfe beim „PDF ausfüllen“ (Beta), ohne Schlüssel über /api/ki (js/ki.js): füllt das ganze Blatt aus oder ein
+// KI-Hilfe beim „PDF ausfüllen“ (Beta), ohne Schlüssel über /api/ki (js/ki.js, Google Gemini): füllt das ganze Blatt aus oder ein
 // einzelnes Feld. Das geöffnete Blatt geht immer mit; weiteres Material (PDF, Foto, Text) hängt man einmal an,
 // es bleibt auf dem Gerät (IndexedDB) und wird per Häkchen für jedes Blatt wiederverwendet.
 import { generate, textPart, imagePart, partsBytes, MAX_BYTES } from './ki.js';
@@ -6,9 +6,20 @@ import { pdfContent } from './pdfimport.js';
 import { loadKey, saveKey } from './storage.js';
 import { cleanAnswerText } from './blatt.js';
 import { estimate, remember, progressAt, etaText } from './kidauer.js';
-import { ask, info, askLongText, choose } from './dialog.js';
+import { ask, info, askLongText, choose, contextStep } from './dialog.js';
 
 const STORE = 'ki-material';
+const PDF_IMAGES = 8; // Seiten je Material-PDF als Bild; der Worker nimmt höchstens 20 Bilder je Anfrage
+const ADULT = 'ki-ab-18'; // Googles Gemini-Bedingungen erlauben die Nutzung erst ab 18; Antwort gilt für dieses Gerät
+
+async function confirmAdult() {
+  try { if (localStorage.getItem(ADULT) === 'ja') return true; } catch {}
+  const yes = await ask('Die KI-Hilfe nutzt Google Gemini. Google erlaubt das nur Personen ab 18 Jahren. Bist du 18 oder älter?',
+    { title: 'KI-Hilfe ab 18', ok: 'Ja, ich bin 18 oder älter', cancel: 'Nein' });
+  if (yes) { try { localStorage.setItem(ADULT, 'ja'); } catch {} }
+  else info('Die KI-Hilfe gibt es erst ab 18. Das Blatt kannst du weiterhin von Hand ausfüllen.');
+  return yes;
+}
 const RULES = 'Schreibe auf Deutsch, so knapp wie eine Schülerin oder ein Schüler es von Hand täte. Nur der Antworttext selbst: ohne Nummer der Aufgabe, ohne „Antwort:“, ohne Anführungszeichen, ohne Markdown, ohne Emojis.';
 const FILL = 'Du hilfst, ein Arbeitsblatt auszufüllen. Du bekommst die Seiten als Bilder und optional Material. ' +
   'Finde jede freie Stelle, an die eine Antwort geschrieben werden soll: Linien, Lücken in Sätzen (auch mehrere in einer Zeile), Kästen. ' +
@@ -18,12 +29,12 @@ const FILL = 'Du hilfst, ein Arbeitsblatt auszufüllen. Du bekommst die Seiten a
   'Steht die Antwort weder auf dem Blatt noch im Material (z. B. Namen aus einem fehlenden Organigramm), rate nicht: gib die Stelle mit leerem text zurück. Bei zwei Lücken in einer Aufgabe gehört in jede Lücke ein eigener Eintrag. ' +
   'Felder für Name, Datum, Klasse oder Unterschrift lässt du weg. ' + 'Gib zu jeder Antwort in quelle an, woher sie stammt: „blatt“ (steht so auf dem Blatt), „material“ (steht im mitgeschickten Material) oder „unbekannt“ (weder noch, also geraten). ' + RULES;
 // Festes Antwortformat (JSON Schema), damit die KI die Liste nicht anders verpackt.
-// quelle: Mistral rät trotz Anweisung; mit der Pflichtangabe kennzeichnet es geratene Antworten, die App verwirft sie.
+// quelle: Die KI rät trotz Anweisung; mit der Pflichtangabe kennzeichnet es geratene Antworten, die App verwirft sie.
 const QUELLE = { type: 'string', enum: ['blatt', 'material', 'unbekannt'] };
 const SCHEMA = { type: 'array', items: { type: 'object', properties: {
   page: { type: 'integer' }, box_2d: { type: 'array', items: { type: 'integer' } }, text: { type: 'string' }, quelle: QUELLE }, required: ['page', 'box_2d', 'text', 'quelle'] } };
 // Mit gefundenen Antwortlinien: Die KI muss die Stellen nicht selbst suchen, nur die nummerierten Linien beantworten.
-// Ohne „weitere“ Stellen: Mistral setzte dort im Test nur Felder an falsche Stellen.
+// Ohne „weitere“ Stellen: Die KI setzte dort im Test nur Felder an falsche Stellen.
 const FILL_MARKS = 'Du hilfst, ein Arbeitsblatt auszufüllen. Du bekommst die Seiten als Bilder und optional Material. ' +
   'Auf den Bildern sind die Antwortlinien rot umrahmt und mit einer roten Nummer versehen. Gib in „antworten“ für jede Nummer einen Eintrag: ' +
   'nr und text, also was auf diese Linie geschrieben wird – bei Lückensätzen nur die fehlenden Wörter, so dass der Satz grammatisch passt ' +
@@ -118,17 +129,26 @@ export function initKiBlatt({ ai, insertIntoField }) {
   }
   loadKey(STORE).then(v => { material = Array.isArray(v) ? v : []; render(); }).catch(() => {});
 
-  $('ki-attach').addEventListener('click', async () => {
+  // Dateiauswahl als Promise: Dateien oder [] beim Abbrechen
+  const pickFiles = () => new Promise(resolve => {
+    const finish = files => { fileInput.removeEventListener('change', onChange); fileInput.removeEventListener('cancel', onCancel); resolve(files); };
+    const onChange = () => { const f = [...fileInput.files]; fileInput.value = ''; finish(f); };
+    const onCancel = () => finish([]);
+    fileInput.addEventListener('change', onChange);
+    fileInput.addEventListener('cancel', onCancel);
+    fileInput.click();
+  });
+  // Material anhängen (Knopf in der KI-Hilfe und Kontext-Schritt); fertig, wenn alles gelesen ist
+  async function attach() {
     const what = await choose('', [{ label: 'PDF oder Foto', value: 'file', primary: true }, { label: 'Text einfügen', value: 'text' }], { title: 'Material anhängen' });
-    if (what === 'file') fileInput.click();
+    if (what === 'file') await addFiles(await pickFiles());
     if (what === 'text') {
       const t = await askLongText('Text als Material', { placeholder: 'z. B. Notizen, Aufgabenstellung oder Merksätze' });
       if (t) { material.push({ id: uid(), name: t.name, kind: 'text', text: t.text, on: true }); save(); render(); }
     }
-  });
-  fileInput.addEventListener('change', async () => {
-    const files = [...fileInput.files];
-    fileInput.value = '';
+  }
+  $('ki-attach').addEventListener('click', attach);
+  async function addFiles(files) {
     for (const file of files) {
       if (file.size > 10e6) { info(`„${file.name}“ ist größer als 10 MB und kann nicht mitgeschickt werden.`); continue; }
       // Schon angehängt? Dann nicht doppelt
@@ -142,16 +162,33 @@ export function initKiBlatt({ ai, insertIntoField }) {
     }
     save();
     render();
-  });
-  // Die KI liest keine PDF-Dateien: von PDFs geht der Text mit, bei Scans ohne Text die ersten Seiten als Bilder
+  }
+
+  // Kontext-Schritt vor „Alles ausfüllen“, einmal je Blatt. false = abgebrochen
+  const contextAsked = new WeakSet();
+  async function askContext() {
+    const sheet = ai.sheet();
+    if (contextAsked.has(sheet)) return true;
+    for (;;) {
+      const choice = await contextStep(material.filter(m => m.on).map(m => m.name));
+      if (!choice) return false;
+      if (choice === 'go') break;
+      await attach();
+    }
+    contextAsked.add(sheet);
+    return true;
+  }
+  // Die KI liest keine PDF-Dateien: von PDFs geht der Text mit, Seiten mit wenig Text (Scan, Schaubild) zusätzlich als Bild
   async function materialParts() {
     const out = [];
     for (const m of material.filter(x => x.on)) {
       if (m.kind === 'text') { out.push(textPart(`Material „${m.name}“:\n${m.text}`)); continue; }
       if (m.kind === 'image') { out.push(textPart(`Material „${m.name}“:`), imagePart(m.data)); continue; }
-      const pdf = await pdfContent(new Blob([fromB64(m.data)], { type: 'application/pdf' }), 3);
-      out.push(textPart(`Material „${m.name}“${pdf.text ? `:\n${pdf.text}` : ' (gescannte Seiten):'}`));
-      for (const img of pdf.images) out.push(imagePart(toB64(new Uint8Array(await img.arrayBuffer()))));
+      const pdf = await pdfContent(new Blob([fromB64(m.data)], { type: 'application/pdf' }), PDF_IMAGES);
+      if (pdf.text) out.push(textPart(`Material „${m.name}“:\n${pdf.text}`));
+      for (const [i, img] of pdf.images.entries()) {
+        out.push(textPart(`Material „${m.name}“, Seite ${pdf.imagePages[i]} als Bild:`), imagePart(toB64(new Uint8Array(await img.arrayBuffer()))));
+      }
     }
     return out;
   }
@@ -162,8 +199,10 @@ export function initKiBlatt({ ai, insertIntoField }) {
   ai.onCancel(() => ctrl?.abort());
   // work(signal, step, track, retry): step(Text) = neuer Schritt, track(estimate(...)) startet Leiste und Restzeit,
   // retry = onRetry für generate (Hinweis bei Überlastung)
-  async function run(label, work) {
+  async function run(label, work, { context = false } = {}) {
     if (!ai.hasSheet()) return info('Öffne zuerst ein PDF oder Foto.');
+    if (!await confirmAdult()) return;
+    if (context && !await askContext()) return;
     ctrl = new AbortController();
     ai.setBusy(true);
     let cur = label, eta = null, note = '', timer = 0, t0 = Date.now(), ok = false;
@@ -229,7 +268,7 @@ export function initKiBlatt({ ai, insertIntoField }) {
     }
     return [filled && `${n(filled, 'Antwort', 'Antworten')} eingetragen`, empty && `${n(empty, 'Feld', 'Felder')} leer`]
       .filter(Boolean).join(' · ') + ' – bitte prüfen.' + tip;
-  }));
+  }, { context: true }));
   const field = how => run('Die KI schreibt die Antwort …', async signal => {
     const f = ai.selectedBox();
     if (!f) throw new Error('Tippe zuerst ein Feld an.');

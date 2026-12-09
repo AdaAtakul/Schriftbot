@@ -1,5 +1,5 @@
 // KI-Hilfe (Beta) ohne Schlüssel: Anfragen gehen an /api/ki auf dem eigenen Cloudflare-Worker
-// (analytics/ki.mjs, Mistral Small 3.1 auf Workers AI). Je Nutzer gibt es ein Tageslimit (~10 Blätter).
+// (analytics/ki.mjs, Google Gemini). Je Nutzer gibt es ein Tageslimit (20 Anfragen).
 export const RETRY_MS = [1500, 4000]; // Wartezeiten bei Überlastung vor dem nächsten Versuch
 export const MAX_BYTES = 10e6;        // der Worker nimmt höchstens 12 MB je Anfrage (Base64 eingerechnet)
 
@@ -13,9 +13,9 @@ export const partsBytes = parts => parts.reduce((n, p) => n + (p.image ? p.image
 
 // Verständliche Fehlermeldung zu einer Antwort von /api/ki
 export function errorText(status, code = '') {
-  if (status === 429) return 'Dein kostenloses KI-Kontingent für heute ist aufgebraucht (etwa 10 Blätter am Tag). Morgen geht es weiter – von Hand ausfüllen geht immer.';
-  if (status === 503 && code === 'quota') return 'Die kostenlose KI ist für heute ausgelastet. Morgen früh geht es weiter – von Hand ausfüllen geht immer.';
-  if (status === 413) return code === 'images' ? 'Zu viele Seiten auf einmal (höchstens 10 Bilder). Nimm weniger Material mit.' : 'Blatt und Material sind zusammen zu groß. Nimm weniger Material mit.';
+  if (status === 429) return 'Dein kostenloses KI-Kontingent für heute ist aufgebraucht (20 Anfragen am Tag). Morgen geht es weiter – von Hand ausfüllen geht immer.';
+  if (status === 503 && code === 'quota') return 'Die KI ist für heute ausgelastet. Morgen geht es weiter – von Hand ausfüllen geht immer.';
+  if (status === 413) return code === 'images' ? 'Zu viele Seiten auf einmal (höchstens 20 Bilder). Nimm weniger Material mit.' : 'Blatt und Material sind zusammen zu groß. Nimm weniger Material mit.';
   if (status >= 500) return `Die KI ist gerade überlastet (Fehler ${status}). Versuch es in ein paar Minuten noch einmal.`;
   return `Die KI hat nicht geantwortet (Fehler ${status}).`;
 }

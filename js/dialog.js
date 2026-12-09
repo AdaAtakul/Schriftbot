@@ -86,6 +86,22 @@ export function choose(message, choices, { title = '', preview = '' } = {}) {
   });
 }
 
+// Kontext vor dem Ausfüllen mit KI (freiwillig). names: Material, das mitgeschickt wird.
+// Gibt 'attach' (Anhängen gewählt), 'go' (weiter) oder null (abgebrochen) zurück.
+export function contextStep(names = []) {
+  return sheet((box, done) => {
+    const drop = btn('', 'ctx-drop', () => done('attach'));
+    drop.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><b>Bild anhängen</b><span>Foto, PDF oder Text</span>';
+    const kids = [el('h2', { className: 'ctx-title', textContent: 'Kontext' }),
+      el('p', { className: 'hint small ctx-hint', textContent: 'Optional: Bezieht sich das Blatt auf ein Organigramm, eine Buchseite oder eine Tabelle? Häng sie an, dann stimmen die Antworten öfter.' }),
+      drop];
+    if (names.length) kids.push(el('p', { className: 'hint small ctx-list', textContent: `Wird mitgeschickt: ${names.join(', ')}` }));
+    kids.push(btn(names.length ? 'Weiter' : 'Überspringen', names.length ? 'primary' : '', () => done('go')));
+    box.classList.add('ctx');
+    box.append(...kids);
+  });
+}
+
 // Kurze Meldung unten, verschwindet von selbst. Mit action ({ label, run }) bleibt sie stehen, bis man sie nutzt oder schließt.
 let toastTimer;
 export function toast(msg, action) {

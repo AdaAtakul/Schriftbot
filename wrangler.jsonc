@@ -10,8 +10,7 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "deineschrift-analytics", "database_id": "c93cb1f8-6fe7-492e-bba7-49e50f61e8d7" }
   ],
-  // KI-Hilfe beim „PDF ausfüllen“ (analytics/ki.mjs), läuft ohne Schlüssel über das eigene Konto
-  "ai": { "binding": "AI" },
+  // KI-Hilfe beim „PDF ausfüllen“ (analytics/ki.mjs) braucht das Secret GEMINI_KEY (mehrere Schlüssel durch Komma getrennt): wrangler secret put GEMINI_KEY
   // Löscht Daten älter als 90 Tage, täglich um 03:17 UTC.
   "triggers": { "crons": ["17 3 * * *"] }
 }

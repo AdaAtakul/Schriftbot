@@ -108,8 +108,9 @@ async function importPdf(file, onPage, maxPages, signal, dpi) {
   return doc.numPages;
 }
 
-// Inhalt eines PDFs für den KI-Tab: Text aller Seiten (bis 40). Hat es keinen Text (Scan),
-// werden die ersten Seiten als JPEG-Fotos zurückgegeben (höchstens maxImages).
+// Inhalt eines PDFs für den KI-Tab: Text aller Seiten (bis 40). Seiten mit wenig Text (Scan, Schaubild wie ein
+// Organigramm) kommen zusätzlich als JPEG-Foto mit, höchstens maxImages; imagePages nennt ihre Seitennummern.
+export const SCAN_CHARS = 300; // weniger Text auf einer Seite: als Bild mitschicken
 export async function pdfContent(file, maxImages = 0) {
   const { getDocument } = await pdfjs();
   const doc = await getDocument({
@@ -118,31 +119,29 @@ export async function pdfContent(file, maxImages = 0) {
     isEvalSupported: false,
   }).promise;
   try {
-    const pages = Math.min(doc.numPages, 40), texts = [];
+    const pages = Math.min(doc.numPages, 40), texts = [], images = [], imagePages = [];
     for (let n = 1; n <= pages; n++) {
       const page = await doc.getPage(n);
       const tc = await page.getTextContent();
-      texts.push(tc.items.map(it => it.str + (it.hasEOL ? '\n' : '')).join('').replace(/[ \t]+\n/g, '\n').trim());
+      const t = tc.items.map(it => it.str + (it.hasEOL ? '\n' : '')).join('').replace(/[ \t]+\n/g, '\n').trim();
+      texts.push(t);
+      if (images.length < maxImages && t.replace(/\s/g, '').length < SCAN_CHARS) {
+        const vp = page.getViewport({ scale: 1.6 });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(vp.width);
+        canvas.height = Math.round(vp.height);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        images.push(await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.85)));
+        imagePages.push(n);
+        canvas.width = canvas.height = 0;
+      }
       page.cleanup();
     }
-    const text = texts.filter(Boolean).map((t, i) => (pages > 1 ? `[Seite ${i + 1}]\n` : '') + t).join('\n\n');
-    if (text.replace(/\s/g, '').length > 20 || !maxImages) return { text, pages: doc.numPages, images: [] };
-    const images = [];
-    for (let n = 1; n <= Math.min(doc.numPages, maxImages); n++) {
-      const page = await doc.getPage(n);
-      const vp = page.getViewport({ scale: 1.6 });
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.round(vp.width);
-      canvas.height = Math.round(vp.height);
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      await page.render({ canvasContext: ctx, viewport: vp }).promise;
-      images.push(await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.85)));
-      canvas.width = canvas.height = 0;
-      page.cleanup();
-    }
-    return { text: '', pages: doc.numPages, images };
+    const text = texts.map((t, i) => (t && pages > 1 ? `[Seite ${i + 1}]\n` : '') + t).filter(Boolean).join('\n\n');
+    return { text, pages: doc.numPages, images, imagePages };
   } finally {
     doc.destroy();
   }

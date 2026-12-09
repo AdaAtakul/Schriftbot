@@ -7,3 +7,5 @@ ios/*.ipa
 /schriftbot-site.zip
 .wrangler/
 __pycache__/
+.dev.vars*
+.env*
