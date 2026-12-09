@@ -678,6 +678,14 @@ button.danger-solid { background: var(--danger-fill); color: var(--on-accent); }
 .ctx-drop .icon { width: 26px; height: 26px; }
 .ctx-drop span { color: var(--muted); font-size: 0.85rem; font-weight: 400; }
 .ctx-list { overflow-wrap: anywhere; }
+/* Fehler in Rot: Kasten im Kontext-Schritt, Fehler-Fenster, Statuszeile im Tab „PDF ausfüllen“ */
+.error-box {
+  margin: 0; padding: 10px 12px; border-radius: 10px; text-align: left; line-height: 1.45;
+  color: var(--danger-text); background: color-mix(in srgb, var(--danger) 10%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+}
+.sheet-error h2 { color: var(--danger-text); }
+.sheet-error .sheet-msg { color: var(--danger-text); }
+.status.error { color: var(--danger-text); font-weight: 600; }
 
 /* ---------- Kleine Symbol-Knöpfe ---------- */
 .icon-btn { padding: 0; min-width: 44px; min-height: 44px; border-radius: 12px; }

@@ -42,10 +42,11 @@ export function ask(message, { title = '', ok = 'OK', cancel = 'Abbrechen', dang
   return sheet(build);
 }
 
-// Hinweis mit einem OK-Knopf
-export function info(message, { title = '', ok = 'OK' } = {}) {
+// Hinweis mit einem OK-Knopf. error: als Fehler in Rot (Überschrift „Fehler“, für Vorleser als Warnung)
+export function info(message, { title = '', ok = 'OK', error = false } = {}) {
   const build = (box, done) => {
-    if (title) box.append(el('h2', { textContent: title }));
+    if (error) { box.classList.add('sheet-error'); box.setAttribute('role', 'alertdialog'); }
+    if (title || error) box.append(el('h2', { textContent: title || 'Fehler' }));
     box.append(body(message), el('div', { className: 'row' }, btn(ok, 'primary', () => done(undefined))));
   };
   return sheet(build);
@@ -86,15 +87,16 @@ export function choose(message, choices, { title = '', preview = '' } = {}) {
   });
 }
 
-// Kontext vor dem Ausfüllen mit KI (freiwillig). names: Material, das mitgeschickt wird.
+// Kontext vor dem Ausfüllen mit KI (freiwillig). names: Material, das mitgeschickt wird; error: rote Meldung oben.
 // Gibt 'attach' (Anhängen gewählt), 'go' (weiter) oder null (abgebrochen) zurück.
-export function contextStep(names = []) {
+export function contextStep(names = [], error = '') {
   return sheet((box, done) => {
     const drop = btn('', 'ctx-drop', () => done('attach'));
     drop.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><b>Bild anhängen</b><span>Foto, PDF oder Text</span>';
     const kids = [el('h2', { className: 'ctx-title', textContent: 'Kontext' }),
       el('p', { className: 'hint small ctx-hint', textContent: 'Optional: Bezieht sich das Blatt auf ein Organigramm, eine Buchseite oder eine Tabelle? Häng sie an, dann stimmen die Antworten öfter.' }),
       drop];
+    if (error) kids.splice(1, 0, el('p', { className: 'error-box', role: 'alert', textContent: error }));
     if (names.length) kids.push(el('p', { className: 'hint small ctx-list', textContent: `Wird mitgeschickt: ${names.join(', ')}` }));
     kids.push(btn(names.length ? 'Weiter' : 'Überspringen', names.length ? 'primary' : '', () => done('go')));
     box.classList.add('ctx');

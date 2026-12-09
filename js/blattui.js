@@ -23,6 +23,8 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 export function initBlatt(profile) {
   const $ = id => document.getElementById(id);
   const stage = $('sheet-pages'), statusEl = $('sheet-status'), info = $('sheet-info');
+  // Statuszeile; error: rot (Fehler)
+  const setStatus = (t, error = false) => { statusEl.textContent = t; statusEl.classList.toggle('error', error && !!t); };
   const editor = $('field-editor'), textEl = $('field-text'), autoEl = $('field-auto');
   const sizeEl = $('field-size'), sizeOut = $('field-size-out');
   const fileInput = $('sheet-file'), shareAgain = $('sheet-share-again');
@@ -81,7 +83,7 @@ export function initBlatt(profile) {
       dropClean();
       build(); // die Seiten selbst werden erst gezeichnet, wenn sie sichtbar sind
     } catch (err) {
-      statusEl.textContent = 'Gespeichertes Blatt konnte nicht geladen werden: ' + err.message;
+      setStatus('Gespeichertes Blatt konnte nicht geladen werden: ' + err.message, true);
     }
   }
 
@@ -145,20 +147,20 @@ export function initBlatt(profile) {
         loaded++;
       }, { maxPages: MAX_PAGES, signal });
       progress(null);
-      if (!loaded) { statusEl.textContent = signal.aborted ? 'Abgebrochen.' : 'Die Datei enthält keine Seiten.'; return; }
+      if (!loaded) { setStatus(signal.aborted ? 'Abgebrochen.' : 'Die Datei enthält keine Seiten.', !signal.aborted); return; }
       await saveKey('blatt', sheet);
       saveFields();
       ink.save(); // erst jetzt: bricht das Öffnen ab, bleiben altes Blatt und seine Striche zusammen
       const note = signal.aborted ? ` Abgebrochen: ${loaded} von ${count} Seiten geladen.`
         : total > loaded ? ` (nur die ersten ${loaded} von ${total} Seiten)` : '';
       const empty = fields.filter(f => !f.text).length, free = freeLineCount();
-      statusEl.textContent = (fields.length
+      setStatus((fields.length
         ? `${fields.length} blaue ${fields.length === 1 ? 'Antwort' : 'Antworten'} gefunden und in Handschrift gesetzt.` +
           (empty ? ` ${empty} ohne lesbaren Text (z. B. Foto): Feld antippen und Text eintragen.` : '')
-        : free ? 'Tippe eine markierte Linie an und schreib deine Antwort.' : 'Tippe auf die Stelle im Blatt, an die deine Antwort soll.') + note;
+        : free ? 'Tippe eine markierte Linie an und schreib deine Antwort.' : 'Tippe auf die Stelle im Blatt, an die deine Antwort soll.') + note);
     } catch (err) {
       progress(null);
-      statusEl.textContent = 'Datei konnte nicht gelesen werden: ' + err.message + (loaded ? ` Die ersten ${loaded} Seiten sind da.` : '');
+      setStatus('Datei konnte nicht gelesen werden: ' + err.message + (loaded ? ` Die ersten ${loaded} Seiten sind da.` : ''), true);
       if (loaded) { saveKey('blatt', sheet).catch(() => {}); saveFields(); ink.save(); }
       if (!sheet) restore(); // das gespeicherte Blatt wieder zeigen, falls sein Laden abgebrochen wurde
     } finally {
@@ -275,7 +277,7 @@ export function initBlatt(profile) {
     const cssW = v.wrap.clientWidth;
     if (!cssW) return; // Tab nicht sichtbar
     let src;
-    try { src = await cleanOf(i); } catch (err) { statusEl.textContent = err.message; return; }
+    try { src = await cleanOf(i); } catch (err) { setStatus(err.message, true); return; }
     if (views[i] !== v || !visible.has(i)) return; // inzwischen anderes Blatt oder weggescrollt
     // Nie schärfer als die eingelesene Seite: spart auf Retina-Bildschirmen viel Speicher
     const dpr = Math.min(window.devicePixelRatio || 1, src.width / cssW);
@@ -548,7 +550,7 @@ export function initBlatt(profile) {
     pageCanvas: i => views[i]?.canvas,
     onTool: t => {
       drawMode = t === 'textfeld';
-      if (drawMode) statusEl.textContent = 'Auf dem Blatt ein Rechteck aufziehen, wo die Antwort hin soll.';
+      if (drawMode) setStatus('Auf dem Blatt ein Rechteck aufziehen, wo die Antwort hin soll.');
       if (ink.inking() && selected) select(null); // keine Feldauswahl und keine Feldleiste beim Schreiben
       else views.forEach((_, i) => drawOverlay(i));
     },
@@ -617,7 +619,7 @@ export function initBlatt(profile) {
       const f = { id: uid(), page: t.i, x, y, w: Math.min(120, pg.w - x), h: Math.min(14, pg.h - y), text: '', auto: true, seed: newSeed() };
       fields.push(f);
       select(f.id);
-      statusEl.textContent = 'Neues Feld: Text links eintragen. Ziehen verschiebt es.';
+      setStatus('Neues Feld: Text links eintragen. Ziehen verschiebt es.');
       changed(f);
       syncEditor();
       textEl.focus();
@@ -632,7 +634,7 @@ export function initBlatt(profile) {
         f.w = Math.min(120, pg.w - f.x); f.h = Math.min(30, pg.h - f.y);
       }
       setDraw(false);
-      statusEl.textContent = 'Neues Feld: Text links eintragen.';
+      setStatus('Neues Feld: Text links eintragen.');
       syncEditor();
       textEl.focus();
     }
@@ -804,7 +806,7 @@ export function initBlatt(profile) {
     const pg = sheet.pages[f.page], n = v => Math.round(v * 1000);
     return { page: f.page + 1, box_2d: [n(f.y / pg.h), n(f.x / pg.w), n((f.y + f.h) / pg.h), n((f.x + f.w) / pg.w)], text: f.text || '' };
   }
-  const ai = { hasSheet: () => !!sheet, sheet: () => sheet, sheetName: () => sheet?.name || '', pageImages, answerLines, addAiFields, selectedBox, setBusy, scan, onCancel: fn => { cancel = fn; }, status: t => { statusEl.textContent = t; } };
+  const ai = { hasSheet: () => !!sheet, sheet: () => sheet, sheetName: () => sheet?.name || '', pageImages, answerLines, addAiFields, selectedBox, setBusy, scan, onCancel: fn => { cancel = fn; }, status: (t, error) => setStatus(t, error) };
   // Vorführung auf dem leeren Blatt: die Antworten in der gewählten Handschrift (Animation per CSS)
   function drawDemo() {
     if (sheet) return;

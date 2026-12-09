@@ -93,7 +93,7 @@ export function initKiBlatt({ ai, insertIntoField }) {
   // ---------- „NEU“ am Tab, bis man ihn einmal geöffnet hat ----------
 
   // ---------- Material ----------
-  const save = () => saveKey(STORE, material).catch(() => info('Das Material konnte nicht gespeichert werden (Speicher voll?).'));
+  const save = () => saveKey(STORE, material).catch(() => info('Das Material konnte nicht gespeichert werden (Speicher voll?).', { error: true }));
   function render() {
     list.replaceChildren(...material.map(m => {
       const row = document.createElement('div');
@@ -150,29 +150,31 @@ export function initKiBlatt({ ai, insertIntoField }) {
   $('ki-attach').addEventListener('click', attach);
   async function addFiles(files) {
     for (const file of files) {
-      if (file.size > 10e6) { info(`„${file.name}“ ist größer als 10 MB und kann nicht mitgeschickt werden.`); continue; }
+      if (file.size > 10e6) { info(`„${file.name}“ ist größer als 10 MB und kann nicht mitgeschickt werden.`, { error: true }); continue; }
       // Schon angehängt? Dann nicht doppelt
       if (material.some(m => m.name === file.name && m.size === file.size)) continue;
       try {
         const { mime, data } = await toPart(file);
         material.push({ id: uid(), name: file.name, kind: kindOf(mime), mime, data, size: file.size, on: true });
       } catch (err) {
-        info(`„${file.name}“ konnte nicht gelesen werden: ${err.message}`);
+        info(`„${file.name}“ konnte nicht gelesen werden: ${err.message}`, { error: true });
       }
     }
     save();
     render();
   }
 
-  // Kontext-Schritt vor „Alles ausfüllen“, einmal je Blatt. false = abgebrochen
+  // Kontext-Schritt vor „Alles ausfüllen“, einmal je Blatt. false = abgebrochen.
+  // error: Die KI hat fehlendes Material gemeldet – Schritt erneut mit roter Meldung; ohne Material geht es dann nicht weiter
   const contextAsked = new WeakSet();
-  async function askContext() {
+  async function askContext(error = '') {
     const sheet = ai.sheet();
-    if (contextAsked.has(sheet)) return true;
+    if (!error && contextAsked.has(sheet)) return true;
     for (;;) {
-      const choice = await contextStep(material.filter(m => m.on).map(m => m.name));
+      const names = material.filter(m => m.on).map(m => m.name);
+      const choice = await contextStep(names, error);
       if (!choice) return false;
-      if (choice === 'go') break;
+      if (choice === 'go') { if (error && !names.length) return false; break; }
       await attach();
     }
     contextAsked.add(sheet);
@@ -199,13 +201,14 @@ export function initKiBlatt({ ai, insertIntoField }) {
   ai.onCancel(() => ctrl?.abort());
   // work(signal, step, track, retry): step(Text) = neuer Schritt, track(estimate(...)) startet Leiste und Restzeit,
   // retry = onRetry für generate (Hinweis bei Überlastung)
-  async function run(label, work, { context = false } = {}) {
-    if (!ai.hasSheet()) return info('Öffne zuerst ein PDF oder Foto.');
+  // work gibt Text (Ergebnis), { error } (rot anzeigen) oder { missing } (fehlendes Material: Kontext-Schritt erneut) zurück
+  async function run(label, work, { context = false, contextError = '' } = {}) {
+    if (!ai.hasSheet()) return info('Öffne zuerst ein PDF oder Foto.', { error: true });
     if (!await confirmAdult()) return;
-    if (context && !await askContext()) return;
+    if (context && !await askContext(contextError)) return;
     ctrl = new AbortController();
     ai.setBusy(true);
-    let cur = label, eta = null, note = '', timer = 0, t0 = Date.now(), ok = false;
+    let cur = label, eta = null, note = '', timer = 0, t0 = Date.now(), ok = false, missing = '';
     const paint = () => {
       if (!eta) return ai.scan(cur);
       const t = (Date.now() - t0) / 1000;
@@ -217,11 +220,14 @@ export function initKiBlatt({ ai, insertIntoField }) {
     paint();
     ai.status(label);
     try {
-      ai.status(await work(ctrl.signal, step, track, retry));
+      const r = await work(ctrl.signal, step, track, retry);
+      missing = r?.missing || '';
+      if (missing) ai.status(`Für dieses Blatt fehlt Material: ${missing}.`, true);
+      else ai.status(r?.error ?? r, !!r?.error);
       ok = true;
     } catch (err) {
-      ai.status(err.aborted ? 'Abgebrochen.' : '');
-      if (!err.aborted) info(err.message);
+      ai.status(err.aborted ? 'Abgebrochen.' : err.message, !err.aborted);
+      if (!err.aborted) info(err.message, { error: true });
     } finally {
       clearInterval(timer);
       if (ok && eta) { // Lauf merken, Leiste kurz voll zeigen
@@ -233,6 +239,7 @@ export function initKiBlatt({ ai, insertIntoField }) {
       ai.scan(null);
       ai.setBusy(false);
     }
+    if (missing) return run(label, work, { context, contextError: `Für dieses Blatt fehlt: ${missing}. Häng es an, sonst würde die KI nur raten.` });
   }
   async function sheetParts(onlyPage, marks) {
     const imgs = await ai.pageImages(marks);
@@ -251,20 +258,18 @@ export function initKiBlatt({ ai, insertIntoField }) {
       : await generate({ system: FILL, parts, schema: SCHEMA, temperature: 0.3, signal, onRetry }), material.some(m => m.on));
     // Verweist das Blatt auf Material, das nicht mitgeschickt wurde, wären die Antworten geraten: nichts eintragen
     const missing = String(answer?.fehlt ?? '').trim();
-    if (missing && !material.some(m => m.on)) {
-      return `Für dieses Blatt fehlt Material: ${missing}. Häng es unter „Material“ an (Foto, PDF oder Text) und tippe dann erneut auf „Alles ausfüllen“. Ohne es würde die KI nur raten.`;
-    }
+    if (missing && !material.some(m => m.on)) return { missing };
     const { filled, empty } = ai.addAiFields(answer, marks.length ? marks : undefined);
     const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
     const open = marks.length ? new Set((answer?.antworten || []).filter(a => a?.nr >= 1 && a.nr <= marks.length && !String(a.text ?? '').trim()).map(a => a.nr)).size : 0;
     const tip = !open ? '' : ` ${n(open, 'Lücke', 'Lücken')} leer gelassen, weil die Antwort nicht auf dem Blatt ` +
       (material.some(m => m.on) ? 'oder im Material steht.' : 'steht. Häng passendes Material an (z. B. ein Organigramm).');
     if (!filled && !empty) {
-      if (open) return 'Keine Antwort eingetragen.' + tip;
+      if (open) return { error: 'Keine Antwort eingetragen.' + tip };
       console.warn('KI-Antwort ohne verwertbare Felder:', answer); // zur Fehlersuche
       const got = (marks.length ? answer?.antworten : answer)?.length || 0;
-      return got ? `Die KI hat ${got} Einträge geschickt, aber keiner passte zu einer Stelle auf dem Blatt. Versuch es noch einmal.`
-        : 'Die KI hat keine Antworten geliefert. Versuch es noch einmal oder tippe auf eine Stelle und nutze „KI-Antwort“.';
+      return { error: got ? `Die KI hat ${got} Einträge geschickt, aber keiner passte zu einer Stelle auf dem Blatt. Versuch es noch einmal.`
+        : 'Die KI hat keine Antworten geliefert. Versuch es noch einmal oder tippe auf eine Stelle und nutze „KI-Antwort“.' };
     }
     return [filled && `${n(filled, 'Antwort', 'Antworten')} eingetragen`, empty && `${n(empty, 'Feld', 'Felder')} leer`]
       .filter(Boolean).join(' · ') + ' – bitte prüfen.' + tip;
