@@ -85,4 +85,16 @@ assert.ok(Math.abs(-Math.min(...s.glyphs.h[0].flat().map(p => p[1])) - 1.1 / 0.6
 assert.ok(Math.abs(s.glyphs[' '][0][0][1][0] - s.glyphs[' '][0][0][0][0] - 0.9 / 0.62) < 0.01, 'Wortabstand wächst mit');
 const cx = s.glyphs.n[0].flat().map(p => p[0]);
 assert.ok(Math.abs((Math.min(...cx) + Math.max(...cx)) / 2 - 1.5) < 0.01, 'wieder mittig im Kästchen');
+// Umlaute: zu groß geschriebener Körper wird auf die Höhe des Grundbuchstabens gebracht, Punkte skalieren mit
+const ring = (h, x0 = 1) => [[x0, 0, .5, 0], [x0 + h, -h / 2, .5, 5], [x0, -h, .5, 9], [x0 - 0.2, -h / 2, .5, 14], [x0, 0, .5, 19]];
+const tupf = (x, y) => [[x, y, .5, 0], [x + 0.02, y, .5, 4]];
+const u = emptyProfile();
+u.glyphs.o = [[ring(1)], [ring(1.02)], [ring(0.98)]];
+u.glyphs['ö'] = [[ring(1.5), tupf(1.1, -1.9), tupf(1.5, -1.9)], [ring(1.0), tupf(1.1, -1.3), tupf(1.5, -1.3)], []];
+const topBody = v => -Math.min(...v[0].map(p => p[1]));
+assert.equal(alignAll(u), true);
+assert.ok(Math.abs(topBody(u.glyphs['ö'][0]) - 1) < 0.02, 'großes ö auf o-Höhe');
+assert.ok(-u.glyphs['ö'][0][1][0][1] > topBody(u.glyphs['ö'][0]), 'Punkte bleiben über dem Körper');
+assert.ok(Math.abs(topBody(u.glyphs['ö'][1]) - 1) < 0.02, 'passendes ö bleibt');
+assert.equal(alignAll(u), false, 'zweiter Durchlauf ändert nichts');
 console.log('OK – Gesamtzahl Zeichen:', total);

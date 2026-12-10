@@ -70,12 +70,14 @@ const POP_MS = 180; // so lange ploppt jeder neue Buchstabe
 // Seite sich selbst hinschreiben lassen: Striche in Schreibreihenfolge mit ihrer echten Aufnahmezeit,
 // gerafft auf höchstens maxMs, mit Ease-in-out; die Schrift (nicht das Papier) blendet ein, jeder Buchstabe ploppt leicht auf.
 // ctx wie bei drawPage (Papier schon gezeichnet). Gibt eine Abbruch-Funktion zurück.
-export function animatePage(ctx, page, color, size = PEN_SIZE, pen, maxMs = 1550) {
+// still: Zeichen, die sofort fertig dastehen (beim Tippen: alles außer den neuen); fade: Schrift einblenden;
+// minSpeed: mindestens so viel schneller als die echte Aufnahme
+export function animatePage(ctx, page, color, size = PEN_SIZE, pen, maxMs = 1550, { still = null, fade = true, minSpeed = 1.5 } = {}) {
   const GAP = 70; // Stift absetzen zwischen zwei Strichen (ms)
   const steps = [];
   let total = 0;
   for (const it of page.items) {
-    if (it.missing || !it.strokes) continue;
+    if (it.missing || !it.strokes || still?.has(it)) continue;
     for (const st of it.strokes) {
       if (!st.length) continue;
       const t0 = st[0][3] || 0, dur = Math.max(30, (st[st.length - 1][3] || 0) - t0);
@@ -83,8 +85,9 @@ export function animatePage(ctx, page, color, size = PEN_SIZE, pen, maxMs = 1550
       total += dur + GAP;
     }
   }
-  drawPage(ctx, { items: page.items.filter(it => it.missing), lines: page.lines }, color, size, pen); // rote Lücken und Markierungen stehen sofort da
-  const duration = total / Math.max(1.5, total / maxMs);
+  // rote Lücken, Markierungen und schon geschriebene Zeichen stehen sofort da
+  drawPage(ctx, { items: page.items.filter(it => it.missing || still?.has(it)), lines: page.lines }, color, size, pen);
+  const duration = total / Math.max(minSpeed, total / maxMs);
   // Papier (und rote Lücken) einmal merken: jedes Bild zeichnet die Schrift neu darüber, mit Deckkraft und Größe
   const base = ctx.getTransform(), bg = document.createElement('canvas');
   bg.width = ctx.canvas.width;
@@ -112,7 +115,7 @@ export function animatePage(ctx, page, color, size = PEN_SIZE, pen, maxMs = 1550
     ctx.globalAlpha = 1;
     ctx.drawImage(bg, 0, 0);
     ctx.setTransform(base);
-    ctx.globalAlpha = Math.min(1, t / FADE);
+    ctx.globalAlpha = fade ? Math.min(1, t / FADE) : 1;
     for (const { it, st, t0, start, dur } of steps) {
       if (start >= elapsed) break;
       if (!appeared.has(it)) appeared.set(it, now);

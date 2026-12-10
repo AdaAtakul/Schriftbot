@@ -5,7 +5,8 @@ import { paperShapes } from './paper.js';
 import { getSettings, setSetting, saveProfile, activeProfile, loadKey } from './storage.js';
 import { equalize, progress } from './profile.js';
 import { PEN_SIZE, PENS, penColor } from './ink.js';
-import { buildPdf, buildPng, shareFiles } from './export.js';
+import { buildPdf, buildPng, shareFiles, copyPng } from './export.js';
+import { handZeitText } from './schaetzung.js';
 import { buildGoodnotes } from './goodnotes.js';
 import { PAPER_KINDS, PAPER_COLORS, paperLines } from './paper.js';
 import { PRESETS, DEFAULT_STYLE, START_LOOK, styleValues, isModified, withStyleValue, migrateStyle, hueColor } from './stil.js';
@@ -448,6 +449,14 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
   let playNext = !stillMotion() && !matchMedia('(max-width: 700px)').matches, anim = null;
   const stopAnim = () => { anim?.cancel(); anim = null; };
   $('play').addEventListener('click', () => { closePops(); stopAnim(); playNext = true; render(); });
+  // Beim Tippen schreiben sich nur die neuen Buchstaben hin (abschaltbar; nicht bei „Bewegung reduzieren“)
+  let liveNext = false;
+  const liveBox = $('live-write');
+  liveBox.checked = getSettings().liveWrite !== false;
+  liveBox.addEventListener('change', () => setSetting('liveWrite', liveBox.checked));
+  const LIVE_MAX = 60; // mehr neue Zeichen auf einmal (Einfügen, neuer Umbruch): sofort fertig zeichnen
+  // Gleiches Zeichen an gleicher Stelle wie im vorigen Bild? Dann stand es schon da
+  const itemKey = it => it.missing ? null : `${it.x.toFixed(2)}|${it.y.toFixed(2)}|${it.s.toFixed(3)}|${it.strokes.length}|${it.strokes[0]?.[0]?.[0]}`;
 
   // Leeres Feld: ein kurzes Beispiel auf dem Blatt, damit man sieht, was passiert (Export bleibt leer)
   const shownText = () => input.value.trim() ? input.value : BEISPIEL;
@@ -474,6 +483,8 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
 
     // Vorhandene Canvas wiederverwenden, damit die Vorschau beim Tippen nicht flackert.
     while (pagesEl.children.length > result.pages.length) pagesEl.lastChild.remove();
+    const before = shownPages, live = liveNext && !quick && liveBox.checked && !stillMotion() && !example;
+    liveNext = false;
     shownPages = result.pages;
     result.pages.forEach((laid, i) => {
       const page = { ...laid, items: ink.eraseText(i, laid.items, o.penSize) }; // Radierstellen
@@ -506,6 +517,19 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.setTransform(dpr * pxPerMm, 0, 0, dpr * pxPerMm, 0, 0);
       if (withPaper) drawPaper(ctx, o);
+      // Beim Tippen: Zeichen, die im vorigen Bild noch nicht dastanden, schreiben sich hin
+      if (live && before && !anim && isVisible(canvas)) {
+        const old = new Set((before[i]?.items || []).map(itemKey));
+        const still = new Set(page.items.filter(it => it.missing || old.has(itemKey(it))));
+        const fresh = page.items.length - still.size;
+        if (fresh > 0 && fresh <= LIVE_MAX) {
+          ink.draw(ctx, dpr * pxPerMm, i);
+          ink.done(i);
+          anim = { key, index: i, cancel: animatePage(ctx, page, color, o.penSize, o.pen, 700, { still, fade: false, minSpeed: 3 }) };
+          setTimeout(() => { if (anim?.key === key) anim = null; }, 1500);
+          return;
+        }
+      }
       if (playNext && !quick && !anim && isVisible(canvas) && progress(profile).done > 0) {
         playNext = false;
         ink.draw(ctx, dpr * pxPerMm, i); // eigene Striche schon vor dem Abspielen zeigen
@@ -522,6 +546,8 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
     pageCount = result.pages.length;
     const words = input.value.trim() ? input.value.trim().split(/\s+/).length : 0;
     const notes = words ? [`${words} ${words === 1 ? 'Wort' : 'Wörter'}`, `${pageCount} ${pageCount === 1 ? 'Seite' : 'Seiten'}`] : [];
+    const zeit = words ? handZeitText(result.pages) : '';
+    if (zeit) notes.push(zeit);
     const shown = result.missing.filter(ch => ch !== ' ');
     const noGlyphs = progress(profile).done === 0; // dann erklärt der Hinweis über der Vorschau alles
     if (shown.length && !noGlyphs) notes.push(`Noch nicht aufgenommen: ${shown.join(' ')}`);
@@ -619,7 +645,7 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
     syncDelete();
     if (previous != null) { previous = previousStrokes = null; restore.hidden = true; } // neu getippt → nicht mehr zurückholen
     clearTimeout(timer);
-    timer = setTimeout(() => { setSetting('text', input.value); render(); }, 120);
+    timer = setTimeout(() => { setSetting('text', input.value); liveNext = true; render(); }, 120);
   });
   $('reroll').addEventListener('click', () => {
     closePops();
@@ -665,7 +691,9 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
   const shareAgain = $('share-again');
   // Ein Knopf „Exportieren“ (Kopfzeile) öffnet das Export-Fenster: Format und Hintergrund an einem Ort
   const dlg = $('export-dlg'), kindEl = $('export-kind'), go = $('export-go'), openBtn = $('export-open');
-  const exportButtons = [go, openBtn];
+  const copyBtn = $('export-copy');
+  if (!window.ClipboardItem) copyBtn.querySelector('span').textContent = 'Bild teilen'; // z. B. ältere Safari-Version
+  const exportButtons = [go, openBtn, copyBtn];
   const KIND_LABEL = { goodnotes: 'Für GoodNotes sichern', pdf: 'Als PDF sichern', png: 'Als Bild sichern' };
   const exportKind = () => (KIND_LABEL[getSettings().exportKind] ? getSettings().exportKind : 'goodnotes');
   function syncExport() {
@@ -683,6 +711,13 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
     if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
   });
   go.addEventListener('click', () => { dlg.close?.(); doExport(exportKind()); });
+  copyBtn.addEventListener('click', () => { dlg.close?.(); doExport('copy'); });
+  document.addEventListener('keydown', e => {
+    if (!(e.altKey && e.shiftKey && e.code === 'KeyB') || e.repeat || openBtn.hidden || dlg.open || copyBtn.disabled) return;
+    if (e.target.closest?.('textarea, input') || document.querySelector('[aria-modal="true"]')) return; // Tippen und eigene Dialoge nicht stören
+    e.preventDefault();
+    doExport('copy');
+  });
   $('write-empty-record').addEventListener('click', () => document.getElementById('tab-aufnahme').click());
   let pending = null;
 
@@ -707,6 +742,11 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
         files = [new File([buildGoodnotes(result, o, color, paper, `Handschrift ${date}`)], `handschrift-${date}.goodnotes`, { type: 'application/octet-stream' })];
       } else if (kind === 'pdf') {
         files = [new File([buildPdf(result, o, color, exportPaper())], `handschrift-${date}.pdf`, { type: 'application/pdf' })];
+      } else if (kind === 'copy') {
+        const i = Math.min(pageIndex, result.pages.length - 1);
+        const blob = buildPng(result.pages[i], o, color, exportPaper());
+        if (await copyPng(blob)) return info('Seite als Bild kopiert.');
+        files = [new File([await blob], `handschrift-${date}-seite-${i + 1}.png`, { type: 'image/png' })]; // Ersatzweg: Teilen-Menü
       } else {
         files = [];
         for (const [i, page] of result.pages.entries()) {

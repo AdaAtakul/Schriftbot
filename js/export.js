@@ -2,6 +2,7 @@
 import { outline, PEN_SIZE } from './ink.js';
 import { drawPage, drawPaper, MISSING_COLOR } from './render.js';
 import { paperShapes } from './paper.js';
+import { detailsFor, drawPaperDetails } from './papierdetails.js';
 
 const PNG_DPI = 300;
 
@@ -98,12 +99,28 @@ export function buildPng(page, o, color, withPaper) {
   }
   if (page.backgroundImage) ctx.drawImage(page.backgroundImage, 0, 0, canvas.width, canvas.height);
   ctx.setTransform(pxPerMm, 0, 0, pxPerMm, 0, 0);
-  if (withPaper && !page.backgroundImage) drawPaper(ctx, { ...o, pageW: w, pageH: h });
+  if (withPaper && !page.backgroundImage) {
+    drawPaper(ctx, { ...o, pageW: w, pageH: h });
+    drawPaperDetails(ctx, detailsFor(o.paper, o.paperColor), w, h);
+  }
   drawPage(ctx, page, color, o.penSize, o.pen);
   return new Promise((resolve, reject) => canvas.toBlob(blob => {
     canvas.width = canvas.height = 0; // Speicher auf dem iPad sofort freigeben
     blob ? resolve(blob) : reject(new Error('PNG konnte nicht erzeugt werden.'));
   }, 'image/png'));
+}
+
+// PNG in die Zwischenablage. Safari verlangt den Aufruf im Tipp, daher ein Promise statt fertigem Bild.
+// false = nicht möglich (dann „Bild teilen“ anbieten).
+export async function copyPng(blobPromise) {
+  if (!window.ClipboardItem || !navigator.clipboard?.write) return false;
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blobPromise })]);
+    return true;
+  } catch (err) {
+    if (err.name === 'NotAllowedError' || err.name === 'SecurityError') return false;
+    throw err;
+  }
 }
 
 // Über das Teilen-Menü weitergeben; ohne Teilen-Funktion (z. B. am PC) herunterladen.

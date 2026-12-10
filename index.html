@@ -165,10 +165,6 @@
     <button id="safety-close" class="icon-btn ghost" aria-label="Hinweis ausblenden"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
   </div>
 
-  <div id="update-banner" class="banner" role="status" hidden>
-    <span>Eine neue Version ist bereit.</span>
-    <button id="update-reload" class="primary">Neu laden</button>
-  </div>
 
   <noscript><div class="noscript"><h2>Text in Handschrift umwandeln</h2><p>DeineSchrift ist ein kostenloser Handschrift-Generator: Getippter Text wird zu echter Handschrift – in deiner eigenen oder einer mitgelieferten Schrift – und lässt sich als PDF, PNG oder GoodNotes-Datei speichern. Die App braucht JavaScript.</p><p><a href="anleitung">Anleitung</a> · <a href="handschrift-generator">Handschrift-Generator</a> · <a href="goodnotes-handschrift">Handschrift für GoodNotes</a> · <a href="eigene-handschrift-digitalisieren">Eigene Handschrift digitalisieren</a></p></div></noscript>
 
@@ -402,6 +398,7 @@
                 <button type="button" id="play"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Beim Schreiben zusehen</button>
                 <button type="button" id="reroll" title="Jede Version sieht etwas anders aus"><svg class="icon" aria-hidden="true"><use href="#i-shuffle"/></svg>Neu mischen</button>
               </div>
+              <label class="check"><input type="checkbox" id="live-write"> Beim Tippen hinschreiben</label>
               <h3 class="more-h">Feineinstellungen</h3>
               <p id="style-desc" class="hint small"></p>
               <div id="controls-main" class="ctl-list"></div>
@@ -477,6 +474,7 @@
           <p id="export-summary" class="hint"></p>
           <div class="dlg-actions">
             <button value="cancel">Abbrechen</button>
+            <button type="button" id="export-copy" title="Diese Seite als Bild in die Zwischenablage (Alt+Umschalt+B)"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span>Als Bild kopieren</span></button>
             <button type="button" id="export-go" class="primary">Für GoodNotes sichern</button>
           </div>
         </form>
@@ -551,6 +549,7 @@
             <li><strong>PDF oder Foto öffnen</strong><span>Arbeitsblatt, Formular oder Brief</span></li>
             <li><strong>Auf die Stelle tippen</strong><span>dort entsteht ein Feld für deine Antwort</span></li>
             <li><strong>Text eintippen</strong><span>er erscheint sofort in deiner Handschrift – blau vorgetippter Text im PDF wird automatisch erkannt</span></li>
+            <li class="fill-ki"><strong>Oder alles von der KI ausfüllen lassen <span class="beta">Beta</span></strong><span>Sie beantwortet die Fragen und schreibt sie in deiner Handschrift hin. Häng Buchseiten oder Material an, dann stimmt mehr.</span></li>
           </ol>
           <button id="sheet-open-empty" class="primary"><svg class="icon"><use href="#i-upload"/></svg>PDF oder Foto öffnen</button>
         </div>

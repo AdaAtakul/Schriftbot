@@ -87,44 +87,42 @@
     if (val === 'yes') startTracking();
   }
 
+  // Farben der Seite (Tinte auf Papier), mit Ersatzwerten für Seiten ohne app.css
+  var INK = 'var(--ink,#191919)', PAPER = 'var(--panel,#fff)', LINE = 'var(--border-strong,#cfcfcb)';
   function button(text, primary) {
     var b = document.createElement('button');
     b.type = 'button';
     b.textContent = text;
-    b.style.cssText = 'font:inherit;padding:9px 14px;border-radius:8px;cursor:pointer;border:1px solid ' +
-      (primary ? '#2f6f5e' : '#c9c4b8') + ';background:' + (primary ? '#2f6f5e' : '#fff') +
-      ';color:' + (primary ? '#fff' : '#1d1d1b');
+    b.style.cssText = 'font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:10px;cursor:pointer;border:1px solid ' +
+      (primary ? INK : LINE) + ';background:' + (primary ? INK : 'transparent') + ';color:' + (primary ? PAPER : INK);
     return b;
   }
 
+  // Schmale Leiste unten: verdeckt das Blatt kaum; „Nein“ steht gleichwertig neben „Ja“
   function showBanner() {
     var box = document.createElement('div');
     box.id = 'ds-consent';
-    box.setAttribute('role', 'dialog');
+    box.setAttribute('role', 'region');
     box.setAttribute('aria-label', 'Einwilligung zur Besucher-Statistik');
-    box.style.cssText = 'position:fixed;left:16px;right:16px;bottom:16px;max-width:460px;margin:0 auto;z-index:9999;' +
-      'background:#f8f6f1;color:#1d1d1b;border:1px solid #d6d2c8;border-radius:12px;padding:16px;' +
-      'font:15px/1.45 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.15)';
-
-    var h = document.createElement('h2');
-    h.textContent = 'Besuche zählen?';
-    h.style.cssText = 'margin:0 0 6px;font-size:17px';
+    box.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));max-width:560px;margin:0 auto;z-index:9999;' +
+      'display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:' + PAPER + ';color:' + INK + ';border:1px solid ' + LINE + ';border-radius:14px;' +
+      'padding:8px 8px 8px 14px;font:14px/1.4 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.12)';
     var p = document.createElement('p');
-    p.textContent = 'Wir würden gern zählen, welche Seiten besucht werden, um DeineSchrift zu verbessern. Keine Cookies, keine Namen, keine IP-Adresse; nach 90 Tagen gelöscht. ';
-    p.style.margin = '0 0 12px';
+    p.textContent = 'Besuche zählen? Keine Cookies, keine Namen, keine IP-Adresse. ';
+    p.style.cssText = 'margin:0;flex:1 1 220px';
     var more = document.createElement('a');
     more.href = '/datenschutz#statistik';
     more.textContent = 'Details';
     more.style.color = 'inherit';
     p.appendChild(more);
-    var row = document.createElement('div');
-    row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
-    var no = button('Alles ablehnen', false);
-    var yes = button('Akzeptieren', true);
+    var no = button('Nein', false);
+    var yes = button('Ja', true);
     no.onclick = function () { decide('no', box); };
     yes.onclick = function () { decide('yes', box); };
+    var row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:8px;margin-left:auto'; // beide Knöpfe bleiben zusammen
     row.append(no, yes);
-    box.append(h, p, row);
+    box.append(p, row);
     document.body.appendChild(box);
   }
 

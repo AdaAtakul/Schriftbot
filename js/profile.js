@@ -125,10 +125,42 @@ export function equalize(profile) {
   return [...changed];
 }
 
+// Umlaute an ihren Grundbuchstaben angleichen: Oft wird der Körper eines ä/ö/ü größer geschrieben (in „Marie“
+// bis 1,6-fach) und wirkt dann wie ein Großbuchstabe („LOsche“). Der Körper (alle Striche außer den Punkten)
+// wird auf die typische Höhe des Grundbuchstabens gebracht, die Punkte skalieren mit. Gibt zurück, ob sich etwas änderte.
+const UMLAUT_BASE = { ä: 'a', ö: 'o', ü: 'u', Ä: 'A', Ö: 'O', Ü: 'U' };
+export function fitUmlaut(profile, ch, v) {
+  const base = UMLAUT_BASE[ch];
+  const baseTops = (profile.glyphs[base] || []).filter(x => x.length).map(topOf).filter(t => t > 0.1);
+  if (!base || !baseTops.length || v.length < 2) return false;
+  const target = median(baseTops);
+  // Punkte = kleine Striche über dem Hauptstrich (dem höchsten); alles andere (auch ein Querstrich) ist Körper
+  const box = s => { const xs = s.map(p => p[0]), ys = s.map(p => p[1]); return { w: Math.max(...xs) - Math.min(...xs), top: Math.min(...ys), bot: Math.max(...ys) }; };
+  const main = v.reduce((a, s) => (box(s).bot - box(s).top > box(a).bot - box(a).top ? s : a));
+  const mainTop = box(main).top, mainH = box(main).bot - mainTop; // Maße relativ zum Zeichen selbst (es kann viel zu groß sein)
+  const dots = v.filter(s => { const b = box(s); return s !== main && b.w < mainH * 0.35 && b.bot - b.top < mainH * 0.35 && b.bot < mainTop + mainH * 0.15; });
+  const body = v.filter(s => !dots.includes(s));
+  if (!body.length || !dots.length) return false;
+  // Höhe des Körpers selbst (unabhängig davon, wie genau er auf der Grundlinie steht), skaliert um seine Unterkante
+  const ys = body.flat().map(p => p[1]), bottom = Math.max(...ys), height = bottom - Math.min(...ys);
+  const k = Math.min(MAX_K, Math.max(MIN_K, target / height));
+  if (k < TOLERANCE && k > 1 / TOLERANCE) return false;
+  // Das ganze Zeichen samt Punkten gleichmäßig skalieren: Abstand und Größe der Punkte bleiben im Verhältnis
+  const xs = body.flat().map(p => p[0]);
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+  const r = n => Math.round(n * 1000) / 1000;
+  for (const s of v) for (const p of s) { p[0] = r(cx + (p[0] - cx) * k); p[1] = r(bottom + (p[1] - bottom) * k); }
+  return true;
+}
+
 // Alle Aufnahmen ausrichten (für Aufnahmen von vor dieser Funktion). Gibt zurück, ob sich etwas geändert hat.
 export function alignAll(profile) {
   let changed = false;
   for (const [ch, variants] of Object.entries(profile.glyphs)) for (const v of variants) changed = align(ch, v) || changed;
+  // Erst wenn alle auf der Grundlinie stehen, stimmen die Höhen für den Vergleich mit dem Grundbuchstaben
+  for (const ch of Object.keys(UMLAUT_BASE)) for (const v of profile.glyphs[ch] || []) {
+    if (fitUmlaut(profile, ch, v)) { align(ch, v); changed = true; }
+  }
   return changed;
 }
 

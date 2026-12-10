@@ -201,13 +201,7 @@ window.schriftbotInsert = (text, mode = 'replace') => {
 // PWA: Service Worker für Offline-Betrieb.
 const offlineStatus = document.getElementById('status-offline');
 if ('serviceWorker' in navigator) {
-  // Neue Version installiert → Hinweis statt automatischem Neuladen (könnte mitten im Schreiben stören).
-  const hadController = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (hadController) document.getElementById('update-banner').hidden = false;
-  });
-  document.getElementById('update-reload').addEventListener('click', () => location.reload());
-
+  // Neue Version lädt still im Hintergrund und gilt ab dem nächsten Öffnen: kein Hinweis, kein Neuladen mitten im Schreiben.
   navigator.serviceWorker.register('sw.js')
     .then(() => navigator.serviceWorker.ready)
     .then(() => caches.keys())

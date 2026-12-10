@@ -808,6 +808,10 @@ details.fine { border: 0.5px solid var(--border-strong); }
 .fill-steps li { counter-increment: s; position: relative; display: grid; gap: 2px; padding: 12px 14px 12px 52px; border-radius: 14px; background: var(--surface); }
 .fill-steps li::before { content: counter(s); position: absolute; left: 14px; top: 12px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 0.882rem; }
 .fill-steps span { color: var(--muted); font-size: 0.882rem; }
+/* Vierter „Schritt“: Alternative mit KI statt Nummer, gestrichelt abgesetzt */
+.fill-steps li.fill-ki { counter-increment: none; background: transparent; border: 1.5px dashed var(--border-strong); }
+.fill-steps li.fill-ki::before { content: '✦'; font-weight: 400; }
+.fill-steps li.fill-ki .beta { font-size: 0.647rem; color: var(--warn); } /* sonst greift die graue Erklärzeilen-Schrift */
 
 /* Aufnahme */
 
@@ -860,6 +864,7 @@ details.fine { border: 0.5px solid var(--border-strong); }
 .fill-steps li { animation: rise-in .5s var(--ease-spring) both; }
 .fill-steps li:nth-child(2) { animation-delay: .08s; }
 .fill-steps li:nth-child(3) { animation-delay: .16s; }
+.fill-steps li:nth-child(4) { animation-delay: .24s; }
 .banner:not([hidden]) { animation: rise-in .35s var(--ease-spring) both; }
 /* Die Feder wippt kurz zur Begrüßung und hält dann still (keine Dauerbewegung) */
 .brand-icon { animation: nib-bob 1.6s ease-in-out 1s 2; transform-origin: 30% 70%; }
@@ -1122,6 +1127,17 @@ select:not([multiple]) { background-image: var(--chev) !important; background-re
 @media (min-width: 701px) and (max-width: 1300px) { .view-schreiben .editor { width: 300px; } }
 
 /* Handy: Vorschau früher sichtbar – kleineres Textfeld, Vorlagen in einer wischbaren Zeile, Leiste in zwei Zeilen */
+/* Handy: Das Blatt steht oben (erster Eindruck), darunter flaches Textfeld, Kacheln, dann der Stil-Regler */
+@media (max-width: 700px) {
+  .view-schreiben .stage { order: -1; flex: none; height: 58svh; min-height: 320px; overflow: hidden; border-bottom: 1px solid var(--border); }
+  .view-schreiben .pages { flex: 1 1 auto; min-height: 0; overflow-y: auto; } /* Blatt scrollt in seinem Bereich */
+  .view-schreiben .pagebar { margin: 6px 0 8px; }
+  .view-schreiben .editor .ta-box { order: 1; }
+  .view-schreiben .editor .look-slot { order: 2; }
+  .view-schreiben .editor .style-slider { order: 3; }
+  .view-schreiben .editor .status { order: 4; }
+  .view-schreiben #text-input { min-height: 84px; height: 14vh; }
+}
 @media (max-width: 700px) {
   #text-input { min-height: 110px; height: 20vh; }
   .templates { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -16px; padding-right: 16px; }
