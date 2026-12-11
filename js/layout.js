@@ -226,21 +226,21 @@ function stretch(g, len) {
 }
 
 // Striche wellen: aus einem „-“ wird eine Tilde (für ≈). Koordinaten in x-Höhen.
-function wavy(g) {
+function wavy(g, amp = 0.12, phase = 0) {
   const len = g.maxX - g.minX || 1;
-  return { ...g, strokes: g.strokes.map(s => s.map(([x, y, ...rest]) => [x, y + 0.12 * Math.sin(2 * Math.PI * (x - g.minX) / len), ...rest])) };
+  return { ...g, strokes: g.strokes.map(s => s.map(([x, y, ...rest]) => [x, y + amp * Math.sin(2 * Math.PI * (x - g.minX) / len + phase), ...rest])) };
 }
 
-// Pfeil: Schaft plus zwei Striche, die vom Schaftende schräg nach hinten laufen (Spitze 0,45 x-Höhen lang)
-function arrow(shaft, head) {
+// Pfeil: Schaft plus zwei Striche, die vom Schaftende schräg nach hinten laufen (up/down: Winkel, size: Länge in x-Höhen)
+function arrow(shaft, head, up = 0.6, down = -0.6, size = 0.45) {
   const pts = head.strokes.flat(), span = head.maxX - head.minX || 1;
   const tip = shaft.strokes.flat().reduce((a, p) => (p[0] > a[0] ? p : a));
   const mid = pts.reduce((s, p) => s + p[1], 0) / pts.length;
   const barb = a => head.strokes.map(s => s.map(([x, y, ...rest]) => {
-    const t = (x - head.maxX) / span * 0.45, v = y - mid;
+    const t = (x - head.maxX) / span * size, v = y - mid;
     return [tip[0] + t * Math.cos(a) - v * Math.sin(a), tip[1] + t * Math.sin(a) + v * Math.cos(a), ...rest];
   }));
-  return { ...shaft, strokes: [...shaft.strokes, ...barb(0.6), ...barb(-0.6)] };
+  return { ...shaft, strokes: [...shaft.strokes, ...barb(up), ...barb(down)] };
 }
 
 export function bounds(strokes) {
@@ -372,13 +372,17 @@ export function layout(text, profile, options = {}, seed = 1, { marks = null } =
     }
     // ≈ ohne Aufnahme: zwei gewellte Striche aus deinem „-“
     if (ch === '≈' && has('-')) {
-      const g = wavy(stretch(glyph('-', r), 1.1));
+      // Länge, Wellenhöhe und Lage schwanken mit der Unordnung
+      const welle = () => wavy(stretch(glyph('-', r), 1.1 + jitter(0.15, r)), 0.12 + jitter(0.05, r), jitter(0.6, r));
+      const g = welle();
       g.dy += 0.15 * unit;
-      g.over = [{ g: wavy(stretch(glyph('-', r), 1.1)), ox: 0, dy: -0.25 * unit, rot: 0 }];
+      g.over = [{ g: welle(), ox: jitter(0.1, r) * unit, dy: (-0.25 + jitter(0.05, r)) * unit, rot: 0 }];
       return g;
     }
-    // Pfeil ohne Aufnahme: dein „-“ als Schaft, zwei kurze schräge „-“ als Spitze
-    if ((ch === '→' || ch === '⇨') && has('-')) return arrow(stretch(glyph('-', r), 1.4), glyph('-', r));
+    // Pfeil ohne Aufnahme: dein „-“ als Schaft, zwei kurze schräge „-“ als Spitze (Winkel und Länge schwanken)
+    if ((ch === '→' || ch === '⇨') && has('-')) {
+      return arrow(stretch(glyph('-', r), 1.4 + jitter(0.2, r)), glyph('-', r), 0.6 + jitter(0.2, r), -0.6 + jitter(0.2, r), 0.45 * (1 + jitter(0.25, r)));
+    }
     if (ch === '¿' && has('?')) return glyph('?', r, unit, Math.PI);
     if (ch === '¡' && has('!')) return glyph('!', r, unit, Math.PI);
     const parts = [...ch.normalize('NFD')];
@@ -395,8 +399,10 @@ export function layout(text, profile, options = {}, seed = 1, { marks = null } =
 
   // Ziffer oder Mathezeichen im Kästchen: volle Kästchenbreite, Zeichen selbst mittig darin.
   function cellGlyph(key, r) {
-    const g = glyph(key, r, numUnit);
-    return { ...g, num: true, ink: g.w, w: cell, gap: 0 };
+    const g = glyph(key, r, numUnit), room = Math.max(0, (cell - g.w) / 2);
+    // leicht versetzt statt genau mittig, aber nie über die Kästchenlinie
+    const shiftX = Math.max(-room, Math.min(room, jitter(0.2, r) * cell));
+    return { ...g, num: true, ink: g.w, w: cell, gap: 0, shiftX };
   }
 
   // Bruch als ein Zeichen: w ist die Breite des längeren Teils plus etwas Überstand des Strichs
@@ -417,15 +423,15 @@ export function layout(text, profile, options = {}, seed = 1, { marks = null } =
   }
 
   function superscript(t, r) {
-    const k = SUP_K;
+    const k = SUP_K, lift = (SUP_LIFT + jitter(0.12, r)) * unit; // Höhe schwankt mit der Unordnung
     return word(t.replace(/^\((.*)\)$/, '$1'), r, true).map(g => g.missing || g.frac ? g
-      : { ...g, u: g.u * k, dx: g.dx * k, w: g.w * k, gap: g.gap * k, dy: g.dy * k - SUP_LIFT * unit, sup: true });
+      : { ...g, u: g.u * k, dx: g.dx * k, w: g.w * k, gap: g.gap * k, dy: g.dy * k - lift, sup: true });
   }
 
   function subscript(t, r) {
-    const k = SUP_K, digits = [...t].map(c => String(c.charCodeAt(0) - 0x2080)).join('');
+    const k = SUP_K, drop = (SUB_DROP + jitter(0.1, r)) * unit, digits = [...t].map(c => String(c.charCodeAt(0) - 0x2080)).join('');
     return word(digits, r, true).map(g => g.missing ? g
-      : { ...g, u: g.u * k, dx: g.dx * k, w: g.w * k, gap: g.gap * k, dy: g.dy * k + SUB_DROP * unit });
+      : { ...g, u: g.u * k, dx: g.dx * k, w: g.w * k, gap: g.gap * k, dy: g.dy * k + drop });
   }
 
   function word(text, r, plain = false) {
@@ -460,7 +466,12 @@ export function layout(text, profile, options = {}, seed = 1, { marks = null } =
       const keys = resolve(chars[i]), num = !plain && cell > 0 && CELL_CHARS.has(chars[i]);
       const comp = keys ? null : compose(chars[i], r);
       if (comp) { glyphs.push(comp); i++; continue; }
-      if (keys) glyphs.push(...keys.map(k => num ? cellGlyph(k, r) : glyph(k, r)));
+      if (keys) {
+        glyphs.push(...keys.map(k => num ? cellGlyph(k, r) : glyph(k, r)));
+        // Karo: Komma/Punkt zwischen Ziffern sitzt auf der Kästchenlinie, ohne eigenes Kästchen (1,056 statt 1, 056)
+        if (!plain && cell > 0 && keys.length === 1 && (chars[i] === ',' || chars[i] === '.')
+          && /\d/.test(chars[i - 1] ?? '') && /\d/.test(chars[i + 1] ?? '')) glyphs[glyphs.length - 1].onLine = true;
+      }
       else {
         missing.add(chars[i]);
         glyphs.push(num ? { missing: chars[i], w: cell, gap: 0, num } : { missing: chars[i], w: MISSING_W * unit, gap: o.spacing * unit });
@@ -520,7 +531,7 @@ export function layout(text, profile, options = {}, seed = 1, { marks = null } =
     const { tg, bg, topW, botW } = g.frac, k = FRAC_K, rot = tilt + lineAngle;
     const ink = wobble ? { ink: inkAt(x0, flow) } : {};
     const row = (glyphs, width, base) => {
-      let xx = x0 + (g.w - width) / 2;
+      let xx = x0 + (g.w - width) / 2 + jitter(0.12) * unit; // Zähler/Nenner nicht exakt mittig
       glyphs.forEach((h, i) => {
         if (i) xx += h.gap * k;
         if (h.missing) page.items.push({ missing: h.missing, x: xx, y: base, w: h.w * k, s: unit * k, rot });
@@ -528,13 +539,15 @@ export function layout(text, profile, options = {}, seed = 1, { marks = null } =
         xx += h.w * k;
       });
     };
-    const bar = y + FRAC_BAR * unit;
+    const bar = y + (FRAC_BAR + jitter(0.06)) * unit;
     row(tg, topW, bar - FRAC_UP * unit);
     row(bg, botW, bar + FRAC_DOWN * unit);
     const len = g.w / unit, p = typicalPressure(profile.glyphs), n = 12;
+    // Bruchstrich von Hand: Anfang, Ende, Krümmung und Neigung schwanken mit der Unordnung
+    const from = 0.1 + jitter(0.12), to = len - 0.1 + jitter(0.15), bend = 0.03 + jitter(0.05), slope = jitter(0.08);
     const stroke = Array.from({ length: n + 1 }, (_, i) => {
       const t = i / n;
-      return [0.1 + (len - 0.2) * t, 0.03 * Math.sin(t * 3), p * (0.6 + 0.4 * Math.min(1, t * 5, (1 - t) * 5)), i * 8];
+      return [from + (to - from) * t, bend * Math.sin(t * 3) + slope * (t - 0.5), p * (0.6 + 0.4 * Math.min(1, t * 5, (1 - t) * 5)), i * 8];
     });
     page.items.push({ strokes: [stroke], x: x0, y: bar, s: unit, rot, ...ink });
   }
@@ -565,7 +578,11 @@ export function layout(text, profile, options = {}, seed = 1, { marks = null } =
   }
 
   // Wort setzen; gibt die x-Position des Wortanfangs zurück.
+  let lastNum = false; // endete das vorige Wort mit einer Ziffer im Kästchen?
   function place(glyphs, sp, flow, rc) {
+    // Karo: zwischen zwei Zahlen (63 295, n = 9) genau ein leeres Kästchen, nicht zwei
+    if (cell && lastNum && glyphs[0]?.num) sp = Math.min(sp, cell / 2);
+    lastNum = !!glyphs[glyphs.length - 1]?.num;
     if (x > lineStart && x + sp + widthOf(glyphs) > lineRight) newLine();
     else x += sp;
     const start = x;
@@ -573,7 +590,7 @@ export function layout(text, profile, options = {}, seed = 1, { marks = null } =
     const wordDy = jitter(CHAOS.wordShift) * unit, tilt = jitter(CHAOS.wordTilt);
     let from = x;
     glyphs.forEach((g, i) => {
-      if (i) x += g.gap;
+      if (i && !g.onLine) x += g.gap;
       if (g.num) x = snapCell(x);
       if (x > lineStart && x + g.w > right) { newLine(); if (g.num) x = snapCell(x); from = x; } // Wort länger als eine Zeile
       const y = yAt(x) + wordDy + (x - from) * Math.tan(tilt);
@@ -581,7 +598,8 @@ export function layout(text, profile, options = {}, seed = 1, { marks = null } =
       else if (g.root) placeRoot(g, x, y, tilt, flow);
       else if (g.missing) page.items.push({ missing: g.missing, x, y, w: g.w, s: g.num ? numUnit : unit, rot: lineAngle });
       else {
-        const ox = g.num ? (cell - g.ink) / 2 : 0; // Ziffer mittig im Kästchen
+        // Ziffer ungefähr mittig im Kästchen; Komma mittig auf der Kästchenlinie
+        const ox = g.num ? (cell - g.ink) / 2 + (g.shiftX || 0) : g.onLine ? -g.w / 2 : 0;
         const item = { strokes: g.strokes, x: x + ox + g.dx, y: y + g.dy, s: g.u * g.sc, rot: g.rot + tilt + lineAngle };
         if (wobble) item.ink = inkAt(x, flow);
         page.items.push(item);
@@ -596,7 +614,7 @@ export function layout(text, profile, options = {}, seed = 1, { marks = null } =
             y: item.y + (rc() - 0.5) * 0.06 * unit, rot: item.rot + (rc() - 0.5) * 0.04 });
         }
       }
-      x += g.w;
+      if (!g.onLine) x += g.w;
       textEnd = Math.max(textEnd, x);
     });
     return start;

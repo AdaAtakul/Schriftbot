@@ -209,7 +209,11 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
     l.textContent = p.label;
     b.append(c, l);
     b.addEventListener('click', () => {
-      setSetting('paperBeforeKaro', null); // selbst gewählt: kein automatisches Zurück mehr
+      if (!autoPick) {
+        // selbst gewählt: kein automatisches Zurück mehr, und bei diesem Rechentext nicht erneut auf Karo wechseln
+        setSetting('paperBeforeKaro', null);
+        setSetting('karoNein', !key.startsWith('kariert') && istMathe(input.value));
+      }
       setSetting('paper', key);
       const pl = paperLines(key);
       // Liniert: eine Zeile je Linie. Karos/Punkte liegen enger (5,64 mm): jede zweite Reihe, sonst stoßen die Zeilen aneinander.
@@ -220,18 +224,36 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
     });
     paperEl.append(b);
   }
-  // Mathe-Text: Karo vorschlagen. Nach dem Umstellen geht es zurück aufs vorige Papier, sobald der Text keine Rechnung mehr ist.
-  const karoBtn = $('karo-vorschlag');
-  const pickPaper = key => paperEl.querySelector(`[data-paper="${key}"]`)?.click();
-  karoBtn.addEventListener('click', () => {
-    const vorher = options().paper;
-    pickPaper('kariert');
-    setSetting('paperBeforeKaro', vorher);
+  // Mathe-Text: automatisch auf Karo. Zurück aufs vorige Papier, sobald der Text keine Rechnung mehr ist,
+  // oder per „Rückgängig“. Wer selbst ein anderes Papier wählt, bleibt dabei, bis der Text keine Rechnung mehr ist.
+  const karoHinweis = $('karo-hinweis');
+  let autoPick = false;
+  function pickPaper(key) {
+    autoPick = true;
+    try { paperEl.querySelector(`[data-paper="${key}"]`)?.click(); } finally { autoPick = false; }
+  }
+  $('karo-zurueck').addEventListener('click', () => {
+    const vorher = getSettings().paperBeforeKaro;
+    setSetting('paperBeforeKaro', null);
+    setSetting('karoNein', true);
+    pickPaper(PAPERS[vorher] ? vorher : STANDARD.paper);
   });
   function karoPruefen() {
-    const vorher = getSettings().paperBeforeKaro, mathe = istMathe(input.value);
-    if (vorher && !mathe) { pickPaper(PAPERS[vorher] ? vorher : STANDARD.paper); return true; }
-    karoBtn.hidden = !mathe || options().paper.startsWith('kariert');
+    const s = getSettings(), vorher = s.paperBeforeKaro, mathe = istMathe(input.value);
+    const aufKaro = options().paper.startsWith('kariert');
+    if (!mathe && s.karoNein) setSetting('karoNein', false);
+    if (vorher && !mathe) {
+      setSetting('paperBeforeKaro', null);
+      karoHinweis.hidden = true;
+      pickPaper(PAPERS[vorher] ? vorher : STANDARD.paper);
+      return true;
+    }
+    if (mathe && !aufKaro && !s.karoNein) {
+      setSetting('paperBeforeKaro', options().paper);
+      pickPaper('kariert');
+      return true;
+    }
+    karoHinweis.hidden = !(mathe && aufKaro && vorher);
     return false;
   }
   let thumbsFor = '';

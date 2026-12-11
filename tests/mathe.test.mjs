@@ -56,6 +56,24 @@ for (const [t, n] of [['a ≤ b', 4], ['a ≥ b', 4], ['a ± b', 4], ['a → b',
 }
 for (const t of ['a ≈ b', 'a ⇨ b', '2 * 3']) assert.deepEqual(run(t).missing, [], `${t}: ohne Aufnahme geschrieben`);
 assert.equal(run('≈').pages[0].items.length, 2, '≈: zwei Striche');
+// Mit Unordnung sieht Mathe nicht mehr gestempelt aus: zwei ≈ und zwei Bruchstriche sind verschieden
+{
+  const wild = t => layout(t, p, { ...DEFAULTS, chaos: 1 }).pages[0].items;
+  const [a, , , b] = wild('≈ ≈');
+  assert.notDeepEqual(a.strokes, b.strokes, '≈ schwankt');
+  const bars = wild('1/2 1/2').filter(it => it.strokes[0].length === 13);
+  assert.equal(bars.length, 2);
+  assert.notDeepEqual(bars[0].strokes, bars[1].strokes, 'Bruchstrich schwankt');
+}
+// Karo: Komma zwischen Ziffern auf der Kästchenlinie, zwischen zwei Zahlen genau ein leeres Kästchen
+{
+  variantsOf(p, ',').forEach(v => v.push([[0.2, 0, 0.5, 0], [0.1, 0.3, 0.5, 10]]));
+  const cell = 5, karo = t => layout(t, p, { ...DEFAULTS, chaos: 0, cell }).pages[0].items;
+  const [eins, , null_] = karo('1,05');
+  assert.ok(Math.abs(null_.x - eins.x - cell) < 1e-6, 'Komma belegt kein eigenes Kästchen');
+  const [, drei, zwei] = karo('63 2');
+  assert.ok(Math.abs(zwei.x - drei.x - 2 * cell) < 1e-6, 'Zwischen Zahlen genau ein leeres Kästchen');
+}
 // Erkennung für den Karo-Vorschlag
 for (const t of ['3 + 4 = 7', 'Aufgabe 1:\nx² + 2x = 0\nx = 0', 'a^(n+1)', '5 · 3 ≤ 20', 'x = -2']) assert.ok(istMathe(t), t);
 for (const t of ['', 'Liebe Oma,\nam 12/05/2026 komme ich.', 'Siehe Seite 3-4', 'Hallo\nwie geht es dir?\nIch habe 2 Katzen.',

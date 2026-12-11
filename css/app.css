@@ -254,6 +254,7 @@ textarea:focus, input:focus, select:focus { outline: none; border-color: var(--a
 .row > button { flex: 1 1 auto; white-space: nowrap; }
 .hint { color: var(--muted); }
 .hint.small { font-size: 0.824rem; }
+#karo-hinweis .link-btn { display: inline; min-height: 0; padding: 0; border: 0; background: none; color: var(--ink, inherit); font: inherit; text-decoration: underline; cursor: pointer; }
 .status { margin: 4px 0; }
 .status:empty { display: none; }
 .status.warn { color: var(--warn); font-weight: 600; }
