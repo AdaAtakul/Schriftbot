@@ -34,6 +34,8 @@ English summary: DeineSchrift is a free text to handwriting converter that runs 
 - [Handschrift als Schriftart](https://deineschrift.de/handschrift-schriftart): Alternative zur eigenen Handschrift-Schriftart (Font)
 - [Handschrift am iPad](https://deineschrift.de/handschrift-ipad): getippten Text handschriftlich für GoodNotes und Notability
 - [Schriftbot-Alternative](https://deineschrift.de/schriftbot-alternative): fairer Vergleich DeineSchrift und Schriftbot
+- [Conwrite-Alternative](https://deineschrift.de/conwrite-alternative): fairer Vergleich DeineSchrift und Conwrite, für Android, Windows und ältere iPads
+- [Text aus ChatGPT in Handschrift](https://deineschrift.de/chatgpt-text-in-handschrift): kopierten Text aus ChatGPT, Word oder Notizen einfügen, Markdown wird aufgeräumt
 - [Text to handwriting (English)](https://deineschrift.de/en/text-to-handwriting): English explanation of the free text to handwriting converter
 - [Anleitung und häufige Fragen](https://deineschrift.de/anleitung): Schritt-für-Schritt-Anleitung, FAQ
 - [Datenschutz und Lizenzen](https://deineschrift.de/datenschutz): welche Daten anfallen, verwendete Open-Source-Bibliotheken

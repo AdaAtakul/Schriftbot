@@ -20,6 +20,15 @@
         ],
         "createdAt": "2026-12-06T23:12:40.734Z",
         "reason": "Claude triage: sheet-scan-dot pulses only inside the live scan-status pill while a scan is actually running (role=status, aria-live); tied to a real ongoing process, predates this session"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "conwrite-alternative.html"
+        ],
+        "createdAt": "2026-12-11T22:27:16.393Z",
+        "reason": "Table cells have 10px 12px padding in css/seite.css; wrapper border is inset by cell padding, same pattern as live schriftbot-alternative"
       }
     ]
   }
