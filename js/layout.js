@@ -629,13 +629,21 @@ export function layout(text, profile, options = {}, seed = 1, { marks = null } =
 
   newPage();
   let textEnd = -Infinity;
+  // Jedes Zeichen merkt sich sein Wort (fortlaufend über alle Absätze, auch leere Wörter zählen):
+  // so animiert die Vorschau beim Tippen nur geänderte Wörter, auch wenn sich frühere Zeichen leicht verschieben
+  let token = 0;
+  const tagWord = fn => {
+    const pg0 = pages.length - 1, n0 = page.items.length, k = token++;
+    fn();
+    for (let q = pg0; q < pages.length; q++) for (const it of pages[q].items.slice(q === pg0 ? n0 : 0)) it.word = k;
+  };
   text.split('\n').forEach((para, pi) => {
     // Karo: eine Leerzeile kostet nur eine Kästchenreihe (wie von Hand), die Schrift bleibt auf den Linien
     if (pi > 0) newLine(!para.trim() && o.cell && lm.lines % 2 === 0 ? lm.step / 2 : lm.step);
     const from = page.items.length, lineAtStart = baseline;
     textEnd = -Infinity;
     const words = para.split(' ');
-    words.forEach((w, wi) => {
+    words.forEach((w, wi) => tagWord(() => {
       const sp = wi > 0 && x > lineStart ? spaceWidth() : 0;
       if (!w) { x += sp; return; }
       tired = fatigue * done / totalChars;
@@ -661,7 +669,7 @@ export function layout(text, profile, options = {}, seed = 1, { marks = null } =
         x: start, y: yAt(start), s: unit, rot: lineAngle, strike: true, ...(wobble ? { ink: inkAt(start, flow) } : {}),
       });
       place(word(w), spaceWidth(r), flow, rc);
-    });
+    }));
     if (marks?.includes(pi) && page.items.length > from && baseline === lineAtStart) {
       // Überschrift (Lernzettel): Textbreite von der ersten Buchstabenkante bis zur letzten, mittig auf der Seite
       const its = page.items.slice(from), x0t = Math.min(...its.map(it => it.x)), x1t = textEnd;

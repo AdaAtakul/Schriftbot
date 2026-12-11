@@ -479,6 +479,8 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
   liveBox.addEventListener('change', () => setSetting('liveWrite', liveBox.checked));
   const LIVE_MAX = 60; // mehr neue Zeichen auf einmal (Einfügen, neuer Umbruch): sofort fertig zeichnen
   // Gleiches Zeichen an gleicher Stelle wie im vorigen Bild? Dann stand es schon da
+  const wordsOf = t => t.split('\n').flatMap(p => p.split(' '));
+  let shownWords = [];
   const itemKey = it => it.missing ? null : `${it.x.toFixed(2)}|${it.y.toFixed(2)}|${it.s.toFixed(3)}|${it.strokes.length}|${it.strokes[0]?.[0]?.[0]}`;
 
   // Leeres Feld: ein kurzes Beispiel auf dem Blatt, damit man sieht, was passiert (Export bleibt leer)
@@ -506,9 +508,13 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
 
     // Vorhandene Canvas wiederverwenden, damit die Vorschau beim Tippen nicht flackert.
     while (pagesEl.children.length > result.pages.length) pagesEl.lastChild.remove();
-    const before = shownPages, live = liveNext && !quick && liveBox.checked && !stillMotion() && !example;
+    const before = shownPages, beforeWords = shownWords, live = liveNext && !quick && liveBox.checked && !stillMotion() && !example;
     liveNext = false;
     shownPages = result.pages;
+    shownWords = wordsOf(shownText());
+    // Wörter vom Anfang bis zur ersten Änderung stehen schon da (Zählung wie im Layout: Absätze, dann Leerzeichen)
+    let sameWords = 0;
+    while (sameWords < beforeWords.length && beforeWords[sameWords] === shownWords[sameWords]) sameWords++;
     result.pages.forEach((laid, i) => {
       const page = { ...laid, items: ink.eraseText(i, laid.items, o.penSize) }; // Radierstellen
       // Je Seite: Canvas mit Papier und Schrift, darüber die Zeichenfläche für eigene Striche
@@ -543,7 +549,8 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
       // Beim Tippen: Zeichen, die im vorigen Bild noch nicht dastanden, schreiben sich hin
       if (live && before && !anim && isVisible(canvas)) {
         const old = new Set((before[i]?.items || []).map(itemKey));
-        const still = new Set(page.items.filter(it => it.missing || old.has(itemKey(it))));
+        // Unveränderte Wörter gelten als geschrieben, auch wenn sie sich leicht verschoben haben (Müdigkeit hängt an der Textlänge)
+        const still = new Set(page.items.filter(it => it.missing || it.word < sameWords || old.has(itemKey(it))));
         const fresh = page.items.length - still.size;
         if (fresh > 0 && fresh <= LIVE_MAX) {
           ink.draw(ctx, dpr * pxPerMm, i);

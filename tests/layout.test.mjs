@@ -171,6 +171,8 @@ assert.ok(starts.every(v => v >= plain - 1e-9 && v <= plain + 1.2 * DEFAULTS.xHe
 assert.ok(ends.every(v => v <= right + 0.5) && Math.max(...ends) - Math.min(...ends) > 3, 'rechter Rand flattert');
 assert.deepEqual(layout(essay, w, { edges: 0 }, 5), layout(essay, w, {}, 5), 'Ränder 0 % ändert nichts');
 
+// Wortnummer je Zeichen (Schreib-Animation animiert nur geänderte Wörter): fortlaufend über Absätze, leere Wörter zählen mit
+assert.deepEqual(layout('ab  ba\nab', w, { chaos: 0 }).pages[0].items.map(it => it.word), [0, 0, 2, 2, 3, 3], 'Wortnummern');
 // Müdigkeit: Anfang unverändert, Ende größer und nach rechts gelehnt; 0 % ändert nichts
 const tiredItems = layout(essay, w, { chaos: 0, fatigue: 1 }, 5).pages.flatMap(pg => pg.items);
 const restItems = layout(essay, w, { chaos: 0 }, 5).pages.flatMap(pg => pg.items);
