@@ -36,3 +36,17 @@ assert.match(hueColor(220), /^#[0-9a-f]{6}$/);
 const lum = h => { const c = hueColor(h); return [1, 3, 5].reduce((n, i) => n + parseInt(c.slice(i, i + 2), 16), 0) / 3; };
 for (let h = 0; h < 360; h += 30) assert.ok(lum(h) < 130, `Farbton ${h}° dunkel genug`);
 console.log(`OK – Stil: ${order.length} Vorlagen, Farbton 220° = ${hueColor(220)}`);
+
+// Regler zeigen höchstens 100 %: Anzeige und gespeicherter Wert rechnen verlustfrei hin und zurück, alle Vorlagen liegen im Bereich
+const { RANGES, toPercent, fromPercent } = await import('../js/stil.js');
+for (const [key, range] of Object.entries(RANGES)) {
+  assert.equal(toPercent(range[0], range), 0, `${key} unten`);
+  assert.equal(toPercent(range[1], range), 100, `${key} oben`);
+  assert.equal(toPercent(range[1] * 3, range), 100, `${key} nie über 100 %`);
+  for (let p = 0; p <= 100; p++) assert.equal(toPercent(fromPercent(p, range), range), p, `${key} ${p} %`);
+  for (const preset of Object.values(PRESETS)) {
+    assert.ok(preset[key] >= range[0] && preset[key] <= range[1], `${key} der Vorlage im Bereich`);
+    assert.equal(fromPercent(toPercent(preset[key], range), range, preset[key]), preset[key], `${key}: Vorlagenwert ${preset[key]} bleibt beim Regler erhalten`);
+  }
+}
+console.log('Regler 0–100 % OK');

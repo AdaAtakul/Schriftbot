@@ -53,6 +53,14 @@ export function migrateStyle(raw) {
   return { style: LEGACY_STYLE, styles: { [LEGACY_STYLE]: own } };
 }
 
+// Regler zeigen 0–100 %: der Wertebereich [lo, hi] wird auf 0…100 gestreckt. Gespeichert wird weiter in der alten Skala,
+// damit gespeicherte Vorlagen und Schriften unverändert aussehen.
+export const RANGES = { chaos: [0, 150], weight: [40, 250] };
+export const toPercent = (v, [lo, hi]) => Math.max(0, Math.min(100, Math.round((v - lo) * 100 / (hi - lo))));
+// preset: Wert der Vorlage. Zeigt der Regler dieselben Prozent, gilt der Vorlagenwert selbst (sonst wäre die Vorlage durch Rundung „angepasst“).
+export const fromPercent = (p, range, preset) =>
+  preset != null && toPercent(preset, range) === p ? preset : Math.round(range[0] + p * (range[1] - range[0]) / 100);
+
 // Tinte aus dem Farbton-Regler: kräftig und dunkel genug für Papier (wie echte Tinte).
 export function hueColor(h) {
   const s = 0.72, l = 0.36;

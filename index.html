@@ -222,7 +222,6 @@
         <div class="progress">
           <strong id="progress-text"></strong>
           <progress id="progress-bar"></progress>
-          <p id="quick-note" class="hint small"></p>
         </div>
         <button id="fit-boxes" class="fit-boxes"><svg class="icon" aria-hidden="true"><use href="#i-ruler"/></svg>Kästchen an meine Schrift anpassen</button>
         <div id="char-groups"></div>
@@ -421,7 +420,7 @@
         <button id="text-restore" hidden><svg class="icon"><use href="#i-reset"/></svg><span>Gelöschten Text wiederherstellen</span></button>
         <p id="schreiben-status" class="status"></p>
         <button id="fix-missing" class="ghost" type="button" hidden>Fehlende Zeichen ersetzen</button>
-        <button id="karo-vorschlag" class="ghost" type="button" hidden>Für Mathe: Karopapier nehmen</button>
+        <button id="karo-vorschlag" class="ghost" type="button" hidden>Rechnung erkannt: Karopapier nehmen</button>
         <!-- Werbeplatz: bleibt unsichtbar (hidden), bis ein Werbenetzwerk eingebunden ist. -->
         <aside class="ad-slot" aria-label="Anzeige" hidden></aside>
       </div>
@@ -443,7 +442,7 @@
           <button id="page-next" class="icon-btn ghost" aria-label="Nächste Seite"><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
           <span class="lb-sep" aria-hidden="true"></span>
           <button id="zoom-out" class="icon-btn ghost" aria-label="Verkleinern">−</button>
-          <button id="zoom-reset" class="ghost zoom-val" title="Ganze Seite zeigen">Seitenbreite</button>
+          <button id="zoom-reset" class="ghost zoom-val" title="Auf Seitenbreite vergrößern">Ganze Seite</button>
           <button id="zoom-in" class="icon-btn ghost" aria-label="Vergrößern">+</button>
         </div>
         <button id="share-again" class="primary share-again" hidden><svg class="icon"><use href="#i-share"/></svg>Jetzt teilen</button>
@@ -516,13 +515,13 @@
         <p id="sheet-status" class="status"></p>
         <p id="sheet-warn" class="status warn"></p>
         <button id="sheet-restore" class="wide" hidden><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg>Gelöschte Antworten wiederherstellen</button>
-        <details class="ki-card" open>
+        <details class="ki-card">
           <summary class="ki-card-head">
             <span class="ki-card-title"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg>KI-Hilfe <span class="beta">Beta</span></span>
             <svg class="icon ki-chevron" aria-hidden="true"><use href="#i-down"/></svg>
           </summary>
           <button id="ki-fill" class="primary wide"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg>Alles ausfüllen</button>
-          <p class="hint small">Die KI kennt nur, was auf dem Blatt steht. Verweist es auf ein Organigramm, einen Text oder eine Buchseite, häng das unter „Material“ an – sonst ergeben die Antworten keinen Sinn.</p>
+          <p class="hint small">Die KI kennt nur das Blatt. Verweist es auf einen Text, häng ihn unter „Material“ an.</p>
           <p class="ki-label">Material</p>
           <div id="ki-material" class="ki-material"></div>
           <button id="ki-attach" class="ki-attach"><svg class="icon" aria-hidden="true"><use href="#i-clip"/></svg>Anhängen</button>

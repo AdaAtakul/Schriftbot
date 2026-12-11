@@ -15,6 +15,15 @@ export const PENS = {
 const penOf = pen => PENS[pen] || PENS.kugel;
 export const penWidth = pen => penOf(pen).size;
 
+// Wie breit die Vorschau einen Strich wirklich zeichnet, im Verhältnis zur Nennbreite (size * penWidth):
+// perfect-freehand macht den Strich bei Druck < 0,5 dünner. GoodNotes bekommt nur eine feste Breite,
+// also die Breite bei mittlerem Druck des Strichs (ohne Druckwert: 0,5 = Nennbreite).
+export function drawnWidthFactor(stroke, pen) {
+  const ps = stroke.map(p => p[2]).filter(Number.isFinite);
+  const mean = ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : 0.5;
+  return 1 - 2 * penOf(pen).thinning * (0.5 - mean);
+}
+
 // Bleistift wirkt heller: Tinte Richtung Grau mischen
 export function penColor(color, pen) {
   const t = penOf(pen).tone;

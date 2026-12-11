@@ -43,11 +43,19 @@ for (const t of ['x²', 'x^2', 'x^(n+1)']) {
 assert.equal(run('x^(n+1)').pages[0].items.length, 4, 'Klammern um die Hochzahl fallen weg');
 assert.equal(run('a ^ b').pages[0].items.length, 3, 'einzelnes ^ bleibt ein Zeichen');
 
-for (const [t, n] of [['a ≤ b', 4], ['a ≥ b', 4], ['a ± b', 4], ['a → b', 4], ['2·3', 3], ['6÷2', 3], ['2×3', 3], ['5−1', 3]]) {
+for (const [t, n] of [['a ≤ b', 4], ['a ≥ b', 4], ['a ± b', 4], ['a → b', 3], ['2·3', 3], ['6÷2', 3], ['2×3', 3], ['5−1', 3]]) {
   const r = run(t);
   assert.deepEqual(r.missing, [], `${t}: über Ersatz geschrieben`);
   assert.equal(r.pages[0].items.length, n, `${t}: ${n} Zeichen`);
 }
+// Tiefzahl klein und abgesenkt; ≈ aus zwei gewellten „-“; → und ⇨ als gezeichneter Pfeil aus „-“
+{
+  const r = run('x₉'), [base, sub] = r.pages[0].items;
+  assert.deepEqual(r.missing, [], 'x₉: nichts fehlt');
+  assert.ok(!small(base) && small(sub) && sub.y > base.y, 'Tiefzahl klein und tiefer');
+}
+for (const t of ['a ≈ b', 'a ⇨ b', '2 * 3']) assert.deepEqual(run(t).missing, [], `${t}: ohne Aufnahme geschrieben`);
+assert.equal(run('≈').pages[0].items.length, 2, '≈: zwei Striche');
 // Erkennung für den Karo-Vorschlag
 for (const t of ['3 + 4 = 7', 'Aufgabe 1:\nx² + 2x = 0\nx = 0', 'a^(n+1)', '5 · 3 ≤ 20', 'x = -2']) assert.ok(istMathe(t), t);
 for (const t of ['', 'Liebe Oma,\nam 12/05/2026 komme ich.', 'Siehe Seite 3-4', 'Hallo\nwie geht es dir?\nIch habe 2 Katzen.',

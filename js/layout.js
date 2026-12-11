@@ -104,13 +104,17 @@ const ALIASES = {
   '•': ['-'], // Aufzählungspunkt: ohne Punkt-Aufnahme ein Strich
   // Mathe ohne eigene Aufnahme (² und ³ werden als kleine Hochzahl gesetzt, siehe SUP)
   // „·“ nur ohne Punkt-Aufnahme als ×, sonst kleiner Punkt (MIDDOT)
-  '×': ['x'], '·': ['×', 'x'], '÷': [':'], '−': ['-'], '±': ['+-'], '≤': ['<='], '≥': ['>='], '→': ['->', '-'],
-  '⇒': ['=>', '->', '-'], '←': ['<-', '-'], '⇐': ['<=', '<-', '-'], '↔': ['<->', '-'], '⇔': ['<=>', '-'],
+  '×': ['x'], '·': ['×', 'x'], '÷': [':'], '−': ['-'], '±': ['+-'], '≤': ['<='], '≥': ['>='],
+  // → und ⇨ ohne Aufnahme: Pfeil aus deinem „-“ (compose)
+  '⇒': ['=>', '->', '-'], '⇨': ['→'], '*': ['x'], '←': ['<-', '-'], '⇐': ['<=', '<-', '-'], '↔': ['<->', '-'], '⇔': ['<=>', '-'],
 };
 
 // Hochzahlen: x^2, x^(n+1), a^b – und ² ³ ohne eigene Aufnahme – klein und hochgestellt, Klammern fallen weg.
 const SUP = /\^(\([^()\s]+\)|\d+|\p{L})/u;
 const SUP_K = 0.6, SUP_LIFT = 0.9; // Größe; Anhebung in x-Höhen
+// Tiefzahlen R₉, K₁₀: so klein wie Hochzahlen, unter die Grundlinie gesetzt
+const SUB = /[₀-₉]+/, SUB_DROP = 0.35; // Absenkung in x-Höhen
+const SUP_DIGIT = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', 'ⁿ': 'n' };
 
 // Mathezeichen (Mathe-Paket) und Ziffern: auf Karos je ein Kästchen.
 const MATH = '×÷−^<>≤≥≠≈[]{}|²³°π√∞∑';
@@ -212,6 +216,31 @@ function typicalPressure(glyphs) {
   const med = all.length ? all[all.length >> 1] : 0.5;
   pressures.set(glyphs, med);
   return med;
+}
+
+// Strich auf feste Länge ziehen (x-Höhen): ein kurzes „-“ reicht sonst nicht für Pfeil oder ≈
+function stretch(g, len) {
+  const old = g.maxX - g.minX || 1, f = len / old;
+  return { ...g, maxX: g.minX + len, w: g.w + (len - old) * g.u * g.sc,
+    strokes: g.strokes.map(s => s.map(([x, ...rest]) => [g.minX + (x - g.minX) * f, ...rest])) };
+}
+
+// Striche wellen: aus einem „-“ wird eine Tilde (für ≈). Koordinaten in x-Höhen.
+function wavy(g) {
+  const len = g.maxX - g.minX || 1;
+  return { ...g, strokes: g.strokes.map(s => s.map(([x, y, ...rest]) => [x, y + 0.12 * Math.sin(2 * Math.PI * (x - g.minX) / len), ...rest])) };
+}
+
+// Pfeil: Schaft plus zwei Striche, die vom Schaftende schräg nach hinten laufen (Spitze 0,45 x-Höhen lang)
+function arrow(shaft, head) {
+  const pts = head.strokes.flat(), span = head.maxX - head.minX || 1;
+  const tip = shaft.strokes.flat().reduce((a, p) => (p[0] > a[0] ? p : a));
+  const mid = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+  const barb = a => head.strokes.map(s => s.map(([x, y, ...rest]) => {
+    const t = (x - head.maxX) / span * 0.45, v = y - mid;
+    return [tip[0] + t * Math.cos(a) - v * Math.sin(a), tip[1] + t * Math.sin(a) + v * Math.cos(a), ...rest];
+  }));
+  return { ...shaft, strokes: [...shaft.strokes, ...barb(0.6), ...barb(-0.6)] };
 }
 
 export function bounds(strokes) {
@@ -341,6 +370,15 @@ export function layout(text, profile, options = {}, seed = 1, { marks = null } =
       g.over = [{ g: bar, ox: (g.w - bar.w) / 2, dy: -1.1 * unit, rot: 0 }];
       return g;
     }
+    // ≈ ohne Aufnahme: zwei gewellte Striche aus deinem „-“
+    if (ch === '≈' && has('-')) {
+      const g = wavy(stretch(glyph('-', r), 1.1));
+      g.dy += 0.15 * unit;
+      g.over = [{ g: wavy(stretch(glyph('-', r), 1.1)), ox: 0, dy: -0.25 * unit, rot: 0 }];
+      return g;
+    }
+    // Pfeil ohne Aufnahme: dein „-“ als Schaft, zwei kurze schräge „-“ als Spitze
+    if ((ch === '→' || ch === '⇨') && has('-')) return arrow(stretch(glyph('-', r), 1.4), glyph('-', r));
     if (ch === '¿' && has('?')) return glyph('?', r, unit, Math.PI);
     if (ch === '¡' && has('!')) return glyph('!', r, unit, Math.PI);
     const parts = [...ch.normalize('NFD')];
@@ -384,14 +422,23 @@ export function layout(text, profile, options = {}, seed = 1, { marks = null } =
       : { ...g, u: g.u * k, dx: g.dx * k, w: g.w * k, gap: g.gap * k, dy: g.dy * k - SUP_LIFT * unit, sup: true });
   }
 
+  function subscript(t, r) {
+    const k = SUP_K, digits = [...t].map(c => String(c.charCodeAt(0) - 0x2080)).join('');
+    return word(digits, r, true).map(g => g.missing ? g
+      : { ...g, u: g.u * k, dx: g.dx * k, w: g.w * k, gap: g.gap * k, dy: g.dy * k + SUB_DROP * unit });
+  }
+
   function word(text, r, plain = false) {
-    text = text.replace(/[²³]/g, c => has(c) ? c : c === '²' ? '^2' : '^3');
+    // Hochgestellte Ziffern ohne eigene Aufnahme als Hochzahl (^9)
+    text = text.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ]/gu, c => has(c) ? c : '^' + SUP_DIGIT[c]);
     const rm = ROOT.exec(text);
     if (rm) return [...word(text.slice(0, rm.index), r, plain), root(rm[1], r), ...word(text.slice(rm.index + rm[0].length), r, plain)];
     const fm = FRAC.exec(text);
     if (fm) return [...word(text.slice(0, fm.index), r, plain), fraction(fm[1], fm[2], r), ...word(text.slice(fm.index + fm[0].length), r, plain)];
     const sm = SUP.exec(text);
     if (sm) return [...word(text.slice(0, sm.index), r, plain), ...superscript(sm[1], r), ...word(text.slice(sm.index + sm[0].length), r, plain)];
+    const tm = SUB.exec(text);
+    if (tm && ![...tm[0]].every(has)) return [...word(text.slice(0, tm.index), r, plain), ...subscript(tm[0], r), ...word(text.slice(tm.index + tm[0].length), r, plain)];
     const chars = [...text], glyphs = [];
     for (let i = 0; i < chars.length;) {
       if ((r || pairRandom)() < o.connect) {

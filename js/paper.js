@@ -11,16 +11,16 @@ const DOT_R = 0.5;    // Punktradius (pt)
 // Schulheft: Maße des Vorbild-Blatts in mm (Linienmitte, Abstand, Randlinien links und rechts)
 export const HEFT = { first: 19.8, step: 9, left: 23.8, right: 178.7, gapL: 4, gapR: 3 };
 
-// Reihenfolge im Papier-Menü: liniert, blanko, kariert, gepunktet
+// Reihenfolge im Papier-Menü: liniert, kariert, blanko, gepunktet. newRow: im Menü eine neue Zeile beginnen.
 export const PAPER_KINDS = {
   'liniert-breit':  { label: 'Liniert breit', ruled: { first: 49.5, step: 25 } },   // 8,82 mm
   'liniert-schmal': { label: 'Liniert schmal', ruled: { first: 50, step: 17.5 } },  // 6,17 mm
   'schulheft':      { label: 'Schulheft', ruled: { first: HEFT.first / PT - LINE / 2, step: HEFT.step / PT }, heft: true },
-  'blanko':         { label: 'Blanko' },
-  'kariert':        { label: 'Kariert', grid: 16 },                                 // 5,64 mm
+  'kariert':        { label: 'Kariert', grid: 16, newRow: true },                   // 5,64 mm
   'kariert-4':      { label: 'Kariert 4 mm', grid: 4 / PT },                        // eigene Maße, nicht GoodNotes
   'kariert-5':      { label: 'Kariert 5 mm', grid: 5 / PT },
   'kariert-6':      { label: 'Kariert 6 mm', grid: 6 / PT },
+  'blanko':         { label: 'Blanko', newRow: true },
   'gepunktet':      { label: 'Gepunktet', dots: 16 },                               // 5,64 mm
 };
 

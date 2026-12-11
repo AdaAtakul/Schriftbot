@@ -430,7 +430,7 @@ export function initBlatt(profile) {
     });
     const notes = [];
     if (miss.size) notes.push(`Noch nicht aufgenommen: ${[...miss].join(' ')}`);
-    if (over.length) notes.push(`Zu viel Text für Feld ${over.join(', ')} – Feld größer ziehen`);
+    if (over.length) notes.push(over.length === 1 ? `Feld ${over[0]} ist zu voll – größer ziehen` : `${over.length} Felder sind zu voll – größer ziehen`); // die Felder selbst sind auf dem Blatt markiert
     $('sheet-warn').textContent = notes.join(' · ');
     syncLines();
   }

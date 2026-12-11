@@ -40,9 +40,6 @@ export function initAufnahme(profile, onScaled = () => {}) {
     $('progress-text').textContent = quick ? `Schnellstart: ${q} von ${LOWER.length} Kleinbuchstaben` : `${p.done} von ${p.total} Zeichen`;
     $('progress-bar').max = quick ? LOWER.length : p.total;
     $('progress-bar').value = quick ? q : p.done;
-    $('quick-note').textContent = quick
-      ? 'Schreib jeden Kleinbuchstaben einmal – mehr braucht es für den Anfang nicht. Dann „Nächstes fehlendes“.'
-      : 'Deine Schrift ist nutzbar. Großbuchstaben, Ziffern und weitere Varianten machen sie vollständiger und lebendiger.';
   }
 
   // ---------- Zeichenliste links ----------

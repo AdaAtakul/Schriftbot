@@ -40,6 +40,18 @@ const flat = { strokes: [[[0, 0, 0.5, 0], [1, 0, 0.5, 10]]], x: 0, y: 0, s: 1 };
 assert.ok(width(itemPolygons(flat, 0.26)[0]) > 1.8 * width(itemPolygons(flat, 0.13)[0]), 'Strichdicke');
 console.log('Strichdicke OK');
 
+// GoodNotes bekommt eine feste Breite: sie muss so dick sein wie der Umriss der Vorschau (bei Druck 0,14 wie in den Schriften)
+{
+  const { PENS, penWidth, drawnWidthFactor } = await import('../js/ink.js');
+  for (const pen of Object.keys(PENS)) {
+    const line = { strokes: [Array.from({ length: 60 }, (_, i) => [i * 0.1, 0, 0.14, i * 8])], x: 0, y: 0, s: 1, pen };
+    const mid = itemPolygons(line, 0.13).flat().filter(q => q[0] > 1 && q[0] < 5), ys = mid.map(q => q[1]);
+    const drawn = Math.max(...ys) - Math.min(...ys), exported = 0.13 * penWidth(pen) * drawnWidthFactor(line.strokes[0], pen);
+    assert.ok(Math.abs(drawn - exported) < 0.003, `${pen}: Vorschau ${drawn.toFixed(4)} gegen Export ${exported.toFixed(4)}`);
+  }
+  console.log('Export-Breite = Vorschau OK');
+}
+
 // Schreibfehler: Druck des Wortes (ink) macht den Strich dicker oder dünner, PDF entsteht auch mit Streichstrichen
 assert.ok(width(itemPolygons({ ...flat, ink: 1.5 }, 0.13)[0]) > 1.3 * width(itemPolygons(flat, 0.13)[0]), 'Druck je Wort');
 const words = emptyProfile();

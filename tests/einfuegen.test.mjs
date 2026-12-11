@@ -13,6 +13,8 @@ assert.equal(cleanPasted('a\r\n\r\n\r\n\r\nb  \n'), 'a\n\nb');
 assert.equal(cleanPasted('2 * 3 = 6 und 5*4'), '2 * 3 = 6 und 5*4', 'Rechenzeichen bleiben');
 assert.equal(cleanPasted('§ 286 Abs. 1 BGB „Mitte November“'), '§ 286 Abs. 1 BGB „Mitte November“', 'normale Zeichen bleiben');
 assert.equal(cleanPasted(null), '');
+assert.equal(cleanPasted('R₉ ⇨ 2'), 'R₉ → 2', 'Pfeil ⇨ wird wie ⇒ zu →');
+assert.equal(ersetzeFehlende('1,056⁹ und x₅', ['⁹', '₅']).text, '1,056^9 und x5', 'Hoch-/Tiefzeichen werden nicht gelöscht');
 assert.equal(mergeText('Alt', 'Neu', 'replace'), 'Neu');
 assert.equal(mergeText('Alt  \n', 'Neu', 'append'), 'Alt\n\nNeu');
 assert.equal(mergeText('   ', 'Neu', 'append'), 'Neu', 'leer: anhängen = ersetzen');

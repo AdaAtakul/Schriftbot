@@ -21,7 +21,7 @@ export function formelnEinfach(t) {
 export function cleanPasted(t) {
   return formelnEinfach(String(t ?? '')).replace(/\r\n?/g, '\n')
     .replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1').replace(/(^|\s)\*(\S[^*\n]*?)\*(?=\s|$)/g, '$1$2')
-    .replace(/^#{1,6}\s+/gm, '').replace(/^[ \t]*[•*·▪◦-][ \t]+/gm, '• ').replace(/[⇒➔]/g, '→').replace(/[✓✔]/g, '')
+    .replace(/^#{1,6}\s+/gm, '').replace(/^[ \t]*[•*·▪◦-][ \t]+/gm, '• ').replace(/[⇒⇨➔]/g, '→').replace(/[✓✔]/g, '')
     .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '')
     .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
@@ -34,7 +34,9 @@ const ERSATZ = {
   // das Layout schon selbst, wenn die Zeichen aufgenommen sind – hier landet nur, was dafür fehlt.
   '×': 'x', '·': 'x', '÷': ':', '±': 'plus/minus', '<': 'kleiner als', '>': 'größer als', '≤': 'kleiner gleich',
   '≥': 'größer gleich', '≠': 'ungleich', '≈': 'ungefähr', 'π': 'pi', '√': 'Wurzel ', '°': ' Grad', '∞': 'unendlich',
-  '∑': 'Summe ', '²': '^2', '³': '^3',' ': ' ',
+  '∑': 'Summe ', '²': '^2', '³': '^3', '⇨': '-',
+  '⁰': '^0', '¹': '^1', '⁴': '^4', '⁵': '^5', '⁶': '^6', '⁷': '^7', '⁸': '^8', '⁹': '^9', 'ⁿ': '^n',
+  '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9',' ': ' ',
 };
 export function ersatzFuer(c) {
   if (c in ERSATZ) return ERSATZ[c];

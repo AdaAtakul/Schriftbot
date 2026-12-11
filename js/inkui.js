@@ -5,7 +5,7 @@ import { PENS, PEN_SIZE, penColor } from './ink.js';
 import { drawPage } from './render.js';
 import { saveKey } from './storage.js';
 import { current, options, INKS } from './schreiben.js';
-import { hueColor } from './stil.js';
+import { hueColor, RANGES, toPercent, fromPercent } from './stil.js';
 import { makeStroke, cleanStrokes, eraseWhole, erasePrecise, eraseText, history, toItems } from './striche.js';
 
 const TOOLS = {
@@ -83,7 +83,7 @@ export function initInk({ host, stage, tools, storageKey, active, pageSize, redr
         <label class="ink-lab" for="${uid}-dicke">Dicke</label>
         <div class="style-slider ink-slider">
           <svg class="ink-prev" viewBox="0 0 34 20" aria-hidden="true"><path d="M2 14C10 4 22 18 32 6"/></svg>
-          <input type="range" id="${uid}-dicke" min="40" max="250" step="5">
+          <input type="range" id="${uid}-dicke" min="0" max="100" step="1">
           <output for="${uid}-dicke"></output>
         </div>
       </div>
@@ -130,7 +130,7 @@ export function initInk({ host, stage, tools, storageKey, active, pageSize, redr
   }
   swatches.addEventListener('click', e => { const b = e.target.closest('[data-color]'); if (b) setInkLook('color', b.dataset.color); });
   swatches.addEventListener('change', e => { if (HEX.test(e.target.value)) setInkLook('color', e.target.value.toLowerCase()); });
-  weightIn.addEventListener('input', () => setInkLook('weight', +weightIn.value));
+  weightIn.addEventListener('input', () => setInkLook('weight', fromPercent(+weightIn.value, RANGES.weight)));
 
   for (const b of bar.querySelectorAll('[data-mode]')) b.addEventListener('click', () => { eraseMode = b.dataset.mode; writePref('radierer-art', eraseMode); syncBar(); });
   sizeIn.addEventListener('input', () => { eraseR = +sizeIn.value; writePref('radierer-mm', eraseR); syncBar(); });
@@ -143,9 +143,10 @@ export function initInk({ host, stage, tools, storageKey, active, pageSize, redr
     for (const b of pensView.querySelectorAll('[data-pen]')) b.setAttribute('aria-pressed', b.dataset.pen === L.pen);
     if (!swatches.contains(document.activeElement) || !swatches.querySelector(`[data-color="${L.color}"]`)) buildSwatches();
     else for (const b of swatches.querySelectorAll('[data-color]')) b.setAttribute('aria-pressed', b.dataset.color === L.color);
-    weightIn.value = L.weight;
-    weightIn.setAttribute('aria-valuetext', `${L.weight} %`);
-    weightIn.nextElementSibling.textContent = `${L.weight} %`;
+    const shownWeight = toPercent(L.weight, RANGES.weight);
+    weightIn.value = shownWeight;
+    weightIn.setAttribute('aria-valuetext', `${shownWeight} %`);
+    weightIn.nextElementSibling.textContent = `${shownWeight} %`;
     const prev = q('.ink-prev');
     prev.style.color = shown;
     prev.style.setProperty('--w', `${(0.5 + 2.2 * L.weight / 100 * PENS[L.pen].size).toFixed(2)}px`);

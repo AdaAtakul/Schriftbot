@@ -772,6 +772,7 @@ details.fine { border: 0.5px solid var(--border-strong); }
 /* Papier-Auswahl mit Vorschaubildern */
 .paper-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 .paper-opt { display: grid; justify-items: center; gap: 6px; min-height: 0; padding: 6px 2px 8px; border-radius: 12px; background: transparent; color: var(--muted); font-size: 0.706rem; font-weight: 600; line-height: 1.2; text-align: center; }
+.paper-opt.new-row { grid-column-start: 1; } /* Liniert / Kariert / Blanko + Gepunktet: je eine Zeile */
 .paper-opt:hover { background: var(--surface-2); }
 .paper-opt canvas { display: block; width: 100% !important; max-width: 64px; height: auto !important; aspect-ratio: 210 / 297; border-radius: 4px; box-shadow: 0 0 0 0.5px var(--border-strong), var(--shadow-1); transition: transform .45s var(--ease-pop), box-shadow .2s; }
 .paper-opt[aria-checked="true"] { color: var(--accent); }
@@ -1010,6 +1011,7 @@ button.small { padding: 0 10px; font-size: 0.882rem; font-weight: 500; }
 /* Handy: Text oben, darunter Leiste, Seite und Blättern im Fluss */
 @media (max-width: 700px) {
   .topbar { grid-template-columns: auto 1fr; padding: 8px 12px; min-height: 56px; }
+  .menu { top: 56px; }
   .topbar-end { gap: 6px; }
   #export-open { padding: 0 14px; }
   .view-schreiben .editor { width: 100%; max-width: none; min-width: 0; padding: 16px; border-right: 0; border-bottom: 1px solid var(--border); }
@@ -1260,7 +1262,7 @@ select:not([multiple]) { background-image: var(--chev) !important; background-re
   background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
 .beta-note { margin: 4px 0 0; padding: 6px 10px; border-radius: 10px; font-size: 0.765rem; line-height: 1.45;
   background: color-mix(in srgb, var(--warn) 12%, transparent); color: var(--ink); }
-.ki-card { display: grid; gap: 8px; margin: 10px 0; padding: 10px 12px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border-strong); }
+.ki-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 10px 0; padding: 10px 12px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border-strong); }
 .view-blatt:not(.has-sheet) .ki-card { display: none; }
 .ki-card-head { display: flex; align-items: center; gap: 4px; min-height: 40px; list-style: none; cursor: pointer; }
 .ki-card-head::-webkit-details-marker { display: none; }
@@ -1274,7 +1276,7 @@ select:not([multiple]) { background-image: var(--chev) !important; background-re
 .ki-card h3 .icon { width: 18px; height: 18px; color: var(--accent); }
 .ki-card .hint { margin: 0; }
 .ki-label { margin: 4px 0 -2px; font-size: 0.765rem; color: var(--muted); }
-.ki-material { display: grid; gap: 5px; }
+.ki-material { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
 .ki-material:empty { display: none; }
 .ki-mat { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 4px 0 10px; border-radius: 10px; background: var(--panel); border: 1px solid var(--border); font-size: 0.824rem; }
 .ki-mat-fixed { justify-content: space-between; padding-right: 10px; background: var(--surface-2); }

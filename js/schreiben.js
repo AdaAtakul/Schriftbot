@@ -9,7 +9,7 @@ import { buildPdf, buildPng, shareFiles, copyPng } from './export.js';
 import { handZeitText } from './schaetzung.js';
 import { buildGoodnotes } from './goodnotes.js';
 import { PAPER_KINDS, PAPER_COLORS, paperLines } from './paper.js';
-import { PRESETS, DEFAULT_STYLE, START_LOOK, styleValues, isModified, withStyleValue, migrateStyle, hueColor } from './stil.js';
+import { PRESETS, DEFAULT_STYLE, START_LOOK, RANGES, toPercent, fromPercent, styleValues, isModified, withStyleValue, migrateStyle, hueColor } from './stil.js';
 import { ask, info } from './dialog.js';
 import { ersetzeFehlende, istMathe } from './einfuegen.js';
 import { kiZeichen } from './kizeichen.js';
@@ -41,8 +41,8 @@ const off = v => (v ? pct(v) : 'aus');
 // Regler in Alltagssprache. main: sofort sichtbar, sonst unter „Weitere Einstellungen“.
 // toggle: An/Aus-Schalter (an = dieser Wert, aus = 0). style: gehört zur Stil-Vorlage (je Vorlage gemerkt).
 const STYLE_SLIDERS = [
-  { key: 'chaos', main: true, label: 'Unordnung', desc: 'Wie stark Größe, Neigung und Abstand der Buchstaben schwanken', min: 0, max: 150, step: 5, fmt: pct },
-  { key: 'weight', main: true, label: 'Stiftdicke', desc: '100 % = so dick wie aufgenommen', min: 40, max: 250, step: 5, fmt: pct },
+  { key: 'chaos', main: true, label: 'Unordnung', desc: 'Wie stark Größe, Neigung und Abstand der Buchstaben schwanken', range: RANGES.chaos, fmt: pct },
+  { key: 'weight', main: true, label: 'Stiftdicke', range: RANGES.weight, fmt: pct },
   { key: 'fix', main: true, toggle: 40, label: 'Kleine Korrekturen', desc: 'Mal ein Buchstabe nachgezogen oder ein vergessenes Wort mit ^ eingefügt' },
   { key: 'connect', label: 'Buchstaben verbinden', desc: 'Nutzt deine aufgenommenen Buchstabenpaare (z. B. „ch“)', min: 0, max: 100, step: 5, fmt: pct },
   { key: 'wobble', label: 'Wellige Zeilen', desc: 'Zeilen laufen leicht auf und ab, der Druck schwankt', min: 0, max: 100, step: 5, fmt: pct },
@@ -198,7 +198,7 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
   for (const [key, p] of Object.entries(PAPERS)) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'paper-opt';
+    b.className = p.newRow ? 'paper-opt new-row' : 'paper-opt';
     b.dataset.paper = key;
     b.setAttribute('role', 'radio');
     const c = document.createElement('canvas');
@@ -374,10 +374,10 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
       return { spec, label, box };
     }
     label.className = 'slider';
-    label.innerHTML = `${spec.label} <output></output>${spec.desc ? `<small class="slider-desc">${spec.desc}</small>` : ''}<input type="range" min="${spec.min}" max="${spec.max}" step="${spec.step}">`;
+    label.innerHTML = `${spec.label} <output></output>${spec.desc ? `<small class="slider-desc">${spec.desc}</small>` : ''}<input type="range" min="${spec.range ? 0 : spec.min}" max="${spec.range ? 100 : spec.max}" step="${spec.range ? 1 : spec.step}">`;
     const range = label.querySelector('input');
     range.addEventListener('input', () => {
-      set(Number(range.value));
+      set(spec.range ? fromPercent(Number(range.value), spec.range, PRESETS[current().style]?.[spec.key]) : Number(range.value));
       renderSoon(); // flüssig: höchstens einmal pro Bild, erst die sichtbare Seite
     });
     parent.append(label);
@@ -393,8 +393,9 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
     const s = current();
     for (const { spec, range, out, box } of sliders) {
       if (box) { box.checked = s[spec.key] > 0; continue; }
-      range.value = s[spec.key];
-      out.textContent = spec.fmt(s[spec.key], s);
+      const shown = spec.range ? toPercent(s[spec.key], spec.range) : s[spec.key];
+      range.value = shown;
+      out.textContent = spec.fmt(shown, s);
     }
     for (const b of inkEl.children) b.setAttribute('aria-pressed', b.dataset.ink === s.ink);
     inkEl.querySelector('[data-ink="eigen"]').style.setProperty('--c', hueColor(+s.inkHue));
@@ -555,6 +556,7 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
     $('write-empty').hidden = progress(profile).done > 0;
     statusEl.classList.toggle('warn', shown.length > 0 && !noGlyphs);
     fixBtn.hidden = !(shown.length && !noGlyphs);
+    fixBtn.textContent = `${shown.length} Zeichen fehlen – ersetzen`;
     missingNow = shown;
     updatePageInfo();
   }
@@ -562,7 +564,7 @@ export function initSchreiben(profile, onProfileChanged = () => {}) {
   // ---------- Zoom und Blättern ----------
   // 100 % = Seitenbreite (Schrift sofort lesbar); „Ganze Seite“ zeigt das ganze Blatt. Stufen wie in Vorschau-Apps
   const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
-  let zoom = 1, pageCount = 1, pageIndex = 0, fitWhole = false;
+  let zoom = 1, pageCount = 1, pageIndex = 0, fitWhole = true; // PC: ganzes Blatt passt ins Fenster (Handy nutzt immer die Breite)
   const barWrap = document.querySelector('.view-schreiben .lookbar-wrap');
   function pageWidth(o) {
     // Platz für die schwebende Leiste oben (sie bricht auf schmalen Bildschirmen in zwei Zeilen um)
