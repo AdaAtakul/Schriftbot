@@ -35,7 +35,7 @@ export const PAPER_COLORS = {
 
 // Wo die Schrift steht: erste Grundlinie und Abstand in mm (Mitte der Linie bzw. Punktreihe).
 // ruled: false bei Blanko (dann bestimmen Rand und Zeilenabstand die Lage).
-// cell: Kästchenbreite in mm (nur Karos), damit Ziffern je ein Kästchen belegen.
+// cell: Kästchenbreite in mm (nur Karos); dort kostet eine Leerzeile nur eine Kästchenreihe.
 export function paperLines(kind) {
   const k = PAPER_KINDS[kind] || PAPER_KINDS.blanko;
   // Schulheft: der Text bleibt zwischen den Randlinien

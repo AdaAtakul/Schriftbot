@@ -20,7 +20,7 @@ export const DEFAULTS = {
   // strike 0..1: Durchstreichen – wie oft ein Wort erst falsch geschrieben und durchgestrichen wird
   // wobble 0..1: Zeilen & Druck – schwankende Zeilen, Druck je Wort, nachlassend zum Zeilenende
   // (alt: mistakes 0..1 setzt beide zugleich; ohne Angabe 0)
-  cell: 0,          // Kästchenbreite in mm (Karo): Ziffern und Mathezeichen belegen je ein Kästchen, 0 = aus
+  cell: 0,          // Kästchenbreite in mm (Karo), 0 = kein Karo. Auf Karo kostet eine Leerzeile nur eine Kästchenreihe
   ruled: false,     // true: Grundlinien rasten auf Papierlinien ein
   lineSpacing: 8.8, // Abstand der Papierlinien in mm
   lineTop: 20,      // Lage der ersten Papierlinie in mm von oben
@@ -116,11 +116,6 @@ const SUP_K = 0.6, SUP_LIFT = 0.9; // Größe; Anhebung in x-Höhen
 const SUB = /[₀-₉]+/, SUB_DROP = 0.35; // Absenkung in x-Höhen
 const SUP_DIGIT = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', 'ⁿ': 'n' };
 
-// Mathezeichen (Mathe-Paket) und Ziffern: auf Karos je ein Kästchen.
-const MATH = '×÷−^<>≤≥≠≈[]{}|²³°π√∞∑';
-const CELL_CHARS = new Set([...'0123456789', ...MATH]);
-// shortcut: feste Ziffernhöhe 1,7 x-Höhen statt deiner gemessenen, damit Ziffern in jedes Kästchen passen; upgrade: Höhe aus dem Profil messen
-const DIGIT_H = 1.7;
 
 // Aufzählungspunkt „•“: der normale Punkt der Schrift, größer und auf halber x-Höhe
 const BULLET = '•', BULLET_SCALE = 4.5, BULLET_LIFT = 0.4;
@@ -310,9 +305,6 @@ export function layout(text, profile, options = {}, seed = 1, { marks = null } =
   const totalChars = Math.max(1, text.replace(/\s/g, '').length);
   let tired = 0, done = 0; // Müdigkeit an der aktuellen Stelle: 0 am Anfang, fatigue am Ende
   const unit = o.xHeight;
-  // Karo: Ziffern und Mathezeichen je ein Kästchen, mittig und nicht größer als das Kästchen (Kästchen 0 = aus)
-  const cell = o.cell || 0, numUnit = cell ? Math.min(unit, cell * 0.85 / DIGIT_H) : unit;
-  const snapCell = v => Math.ceil(v / cell - 1e-6) * cell; // nächste Kästchenlinie rechts von v (Karos ab Blattkante)
   const left = o.marginL ?? o.margin, right = o.pageW - (o.marginR ?? o.margin), bottom = o.pageH - o.margin;
   const has = key => recordedCount(profile, key) > 0;
   // Aufgenommene Paare, längste zuerst (aus „sch“ wird nicht „s“ + „ch“).
@@ -397,26 +389,18 @@ export function layout(text, profile, options = {}, seed = 1, { marks = null } =
     return g;
   }
 
-  // Ziffer oder Mathezeichen im Kästchen: volle Kästchenbreite, Zeichen selbst mittig darin.
-  function cellGlyph(key, r) {
-    const g = glyph(key, r, numUnit), room = Math.max(0, (cell - g.w) / 2);
-    // leicht versetzt statt genau mittig, aber nie über die Kästchenlinie
-    const shiftX = Math.max(-room, Math.min(room, jitter(0.2, r) * cell));
-    return { ...g, num: true, ink: g.w, w: cell, gap: 0, shiftX };
-  }
-
   // Bruch als ein Zeichen: w ist die Breite des längeren Teils plus etwas Überstand des Strichs
   function fraction(top, bottom, r) {
     const strip = t => t.replace(/^\((.*)\)$/, '$1');
     // Hochzahlen im Bruch weniger anheben: sonst stößt x² im Nenner an den Bruchstrich und im Zähler an die Zeile darüber
     const lower = gs => gs.map(g => (g.sup ? { ...g, dy: g.dy + FRAC_SUP_DROP * unit } : g));
-    const tg = lower(word(strip(top), r, true)), bg = lower(word(strip(bottom), r, true));
+    const tg = lower(word(strip(top), r)), bg = lower(word(strip(bottom), r));
     const topW = widthOf(tg) * FRAC_K, botW = widthOf(bg) * FRAC_K;
     return { frac: { tg, bg, topW, botW }, w: Math.max(topW, botW) + 0.5 * unit, gap: o.spacing * unit };
   }
 
   function root(t, r) {
-    const ig = word(t.replace(/^\((.*)\)$/, '$1'), r, true);
+    const ig = word(t.replace(/^\((.*)\)$/, '$1'), r);
     // Zufall je Wurzel: Haken mal steiler, Dach mal etwas schräg
     const j = [jitter(0.12, r), jitter(0.15, r), jitter(0.1, r)];
     return { root: { ig, j }, w: ROOT_HOOK * unit + widthOf(ig) + 0.25 * unit, gap: o.spacing * unit };
@@ -424,27 +408,27 @@ export function layout(text, profile, options = {}, seed = 1, { marks = null } =
 
   function superscript(t, r) {
     const k = SUP_K, lift = (SUP_LIFT + jitter(0.12, r)) * unit; // Höhe schwankt mit der Unordnung
-    return word(t.replace(/^\((.*)\)$/, '$1'), r, true).map(g => g.missing || g.frac ? g
+    return word(t.replace(/^\((.*)\)$/, '$1'), r).map(g => g.missing || g.frac ? g
       : { ...g, u: g.u * k, dx: g.dx * k, w: g.w * k, gap: g.gap * k, dy: g.dy * k - lift, sup: true });
   }
 
   function subscript(t, r) {
     const k = SUP_K, drop = (SUB_DROP + jitter(0.1, r)) * unit, digits = [...t].map(c => String(c.charCodeAt(0) - 0x2080)).join('');
-    return word(digits, r, true).map(g => g.missing ? g
+    return word(digits, r).map(g => g.missing ? g
       : { ...g, u: g.u * k, dx: g.dx * k, w: g.w * k, gap: g.gap * k, dy: g.dy * k + drop });
   }
 
-  function word(text, r, plain = false) {
+  function word(text, r) {
     // Hochgestellte Ziffern ohne eigene Aufnahme als Hochzahl (^9)
     text = text.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ]/gu, c => has(c) ? c : '^' + SUP_DIGIT[c]);
     const rm = ROOT.exec(text);
-    if (rm) return [...word(text.slice(0, rm.index), r, plain), root(rm[1], r), ...word(text.slice(rm.index + rm[0].length), r, plain)];
+    if (rm) return [...word(text.slice(0, rm.index), r), root(rm[1], r), ...word(text.slice(rm.index + rm[0].length), r)];
     const fm = FRAC.exec(text);
-    if (fm) return [...word(text.slice(0, fm.index), r, plain), fraction(fm[1], fm[2], r), ...word(text.slice(fm.index + fm[0].length), r, plain)];
+    if (fm) return [...word(text.slice(0, fm.index), r), fraction(fm[1], fm[2], r), ...word(text.slice(fm.index + fm[0].length), r)];
     const sm = SUP.exec(text);
-    if (sm) return [...word(text.slice(0, sm.index), r, plain), ...superscript(sm[1], r), ...word(text.slice(sm.index + sm[0].length), r, plain)];
+    if (sm) return [...word(text.slice(0, sm.index), r), ...superscript(sm[1], r), ...word(text.slice(sm.index + sm[0].length), r)];
     const tm = SUB.exec(text);
-    if (tm && ![...tm[0]].every(has)) return [...word(text.slice(0, tm.index), r, plain), ...subscript(tm[0], r), ...word(text.slice(tm.index + tm[0].length), r, plain)];
+    if (tm && ![...tm[0]].every(has)) return [...word(text.slice(0, tm.index), r), ...subscript(tm[0], r), ...word(text.slice(tm.index + tm[0].length), r)];
     const chars = [...text], glyphs = [];
     for (let i = 0; i < chars.length;) {
       if ((r || pairRandom)() < o.connect) {
@@ -463,24 +447,19 @@ export function layout(text, profile, options = {}, seed = 1, { marks = null } =
         i++;
         continue;
       }
-      const keys = resolve(chars[i]), num = !plain && cell > 0 && CELL_CHARS.has(chars[i]);
+      const keys = resolve(chars[i]);
       const comp = keys ? null : compose(chars[i], r);
       if (comp) { glyphs.push(comp); i++; continue; }
-      if (keys) {
-        glyphs.push(...keys.map(k => num ? cellGlyph(k, r) : glyph(k, r)));
-        // Karo: Komma/Punkt zwischen Ziffern sitzt auf der Kästchenlinie, ohne eigenes Kästchen (1,056 statt 1, 056)
-        if (!plain && cell > 0 && keys.length === 1 && (chars[i] === ',' || chars[i] === '.')
-          && /\d/.test(chars[i - 1] ?? '') && /\d/.test(chars[i + 1] ?? '')) glyphs[glyphs.length - 1].onLine = true;
-      }
+      if (keys) glyphs.push(...keys.map(k => glyph(k, r)));
       else {
         missing.add(chars[i]);
-        glyphs.push(num ? { missing: chars[i], w: cell, gap: 0, num } : { missing: chars[i], w: MISSING_W * unit, gap: o.spacing * unit });
+        glyphs.push({ missing: chars[i], w: MISSING_W * unit, gap: o.spacing * unit });
       }
       i++;
     }
-    // Abstand zum Vorgänger um die optische Lücke verkleinern (Kästchen bleiben fest)
+    // Abstand zum Vorgänger um die optische Lücke verkleinern
     for (let k = 1; k < glyphs.length; k++) {
-      if (!glyphs[k].missing && !glyphs[k - 1].missing && !glyphs[k].num && !glyphs[k - 1].num) {
+      if (!glyphs[k].missing && !glyphs[k - 1].missing) {
         glyphs[k].gap -= kerning(glyphs[k - 1], glyphs[k]) * unit;
       }
     }
@@ -519,8 +498,8 @@ export function layout(text, profile, options = {}, seed = 1, { marks = null } =
     baseline = lm.first;
     startLine();
   };
-  const newLine = () => {
-    baseline += lm.step;
+  const newLine = (step = lm.step) => {
+    baseline += step;
     startLine();
     if (baseline > bottom) newPage();
   };
@@ -578,11 +557,7 @@ export function layout(text, profile, options = {}, seed = 1, { marks = null } =
   }
 
   // Wort setzen; gibt die x-Position des Wortanfangs zurück.
-  let lastNum = false; // endete das vorige Wort mit einer Ziffer im Kästchen?
   function place(glyphs, sp, flow, rc) {
-    // Karo: zwischen zwei Zahlen (63 295, n = 9) genau ein leeres Kästchen, nicht zwei
-    if (cell && lastNum && glyphs[0]?.num) sp = Math.min(sp, cell / 2);
-    lastNum = !!glyphs[glyphs.length - 1]?.num;
     if (x > lineStart && x + sp + widthOf(glyphs) > lineRight) newLine();
     else x += sp;
     const start = x;
@@ -590,17 +565,14 @@ export function layout(text, profile, options = {}, seed = 1, { marks = null } =
     const wordDy = jitter(CHAOS.wordShift) * unit, tilt = jitter(CHAOS.wordTilt);
     let from = x;
     glyphs.forEach((g, i) => {
-      if (i && !g.onLine) x += g.gap;
-      if (g.num) x = snapCell(x);
-      if (x > lineStart && x + g.w > right) { newLine(); if (g.num) x = snapCell(x); from = x; } // Wort länger als eine Zeile
+      if (i) x += g.gap;
+      if (x > lineStart && x + g.w > right) { newLine(); from = x; } // Wort länger als eine Zeile
       const y = yAt(x) + wordDy + (x - from) * Math.tan(tilt);
       if (g.frac) placeFraction(g, x, y, tilt, flow);
       else if (g.root) placeRoot(g, x, y, tilt, flow);
-      else if (g.missing) page.items.push({ missing: g.missing, x, y, w: g.w, s: g.num ? numUnit : unit, rot: lineAngle });
+      else if (g.missing) page.items.push({ missing: g.missing, x, y, w: g.w, s: unit, rot: lineAngle });
       else {
-        // Ziffer ungefähr mittig im Kästchen; Komma mittig auf der Kästchenlinie
-        const ox = g.num ? (cell - g.ink) / 2 + (g.shiftX || 0) : g.onLine ? -g.w / 2 : 0;
-        const item = { strokes: g.strokes, x: x + ox + g.dx, y: y + g.dy, s: g.u * g.sc, rot: g.rot + tilt + lineAngle };
+        const item = { strokes: g.strokes, x: x + g.dx, y: y + g.dy, s: g.u * g.sc, rot: g.rot + tilt + lineAngle };
         if (wobble) item.ink = inkAt(x, flow);
         page.items.push(item);
         for (const o of g.over || []) {
@@ -614,7 +586,7 @@ export function layout(text, profile, options = {}, seed = 1, { marks = null } =
             y: item.y + (rc() - 0.5) * 0.06 * unit, rot: item.rot + (rc() - 0.5) * 0.04 });
         }
       }
-      if (!g.onLine) x += g.w;
+      x += g.w;
       textEnd = Math.max(textEnd, x);
     });
     return start;
@@ -658,7 +630,8 @@ export function layout(text, profile, options = {}, seed = 1, { marks = null } =
   newPage();
   let textEnd = -Infinity;
   text.split('\n').forEach((para, pi) => {
-    if (pi > 0) newLine();
+    // Karo: eine Leerzeile kostet nur eine Kästchenreihe (wie von Hand), die Schrift bleibt auf den Linien
+    if (pi > 0) newLine(!para.trim() && o.cell && lm.lines % 2 === 0 ? lm.step / 2 : lm.step);
     const from = page.items.length, lineAtStart = baseline;
     textEnd = -Infinity;
     const words = para.split(' ');
